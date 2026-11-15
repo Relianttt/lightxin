@@ -14,6 +14,7 @@ import com.lightxin.feature.water.data.bt.QzxyFrame
 import com.lightxin.feature.water.data.bt.toHexLower
 import com.lightxin.feature.water.domain.ActiveOrder
 import com.lightxin.feature.water.domain.RecentDevice
+import com.lightxin.feature.water.domain.SettleOutcome
 import com.lightxin.feature.water.domain.SettleResult
 import com.lightxin.feature.water.domain.StartOutcome
 import com.lightxin.feature.water.domain.WaterDevice
@@ -319,6 +320,8 @@ sealed interface DevicePhase {
 
     data object NeedSettle : DevicePhase
 
+    data object CleanupPending : DevicePhase
+
     data object BusyByOther : DevicePhase
 }
 
@@ -372,6 +375,7 @@ class WaterDeviceViewModel @Inject constructor(
             val phase = when {
                 !device.isSupported -> DevicePhase.Unsupported("暂不支持此设备")
                 !device.isEnabled -> DevicePhase.Unsupported("设备已停用")
+                store.pendingCleanup(device.macWithColon) != null -> DevicePhase.CleanupPending
                 active?.mac == mac -> if (active?.opened == true) DevicePhase.Running else DevicePhase.NeedSettle
                 else -> DevicePhase.Idle
             }
@@ -410,16 +414,20 @@ class WaterDeviceViewModel @Inject constructor(
     fun settle() {
         val device = _uiState.value.device ?: return
         val phase = _uiState.value.phase
-        if (phase != DevicePhase.NeedSettle && phase != DevicePhase.Idle && phase != DevicePhase.Running) return
+        if (phase != DevicePhase.NeedSettle && phase != DevicePhase.Idle &&
+            phase != DevicePhase.Running && phase != DevicePhase.CleanupPending
+        ) return
         _uiState.update { it.copy(phase = DevicePhase.Settling, diagnostic = null) }
         viewModelScope.launch {
             runner.settle(device)
-                .onSuccess { result ->
+                .onSuccess { outcome ->
                     val balance = repository.wallet().getOrNull()
                     _uiState.update {
                         it.copy(
-                            phase = DevicePhase.Idle,
-                            result = result,
+                            phase = if (outcome is SettleOutcome.Settled && outcome.cleanupPending) {
+                                DevicePhase.CleanupPending
+                            } else DevicePhase.Idle,
+                            result = (outcome as? SettleOutcome.Settled)?.result,
                             balance = balance ?: it.balance,
                             runningSince = null,
                         )
@@ -451,7 +459,8 @@ class WaterDeviceViewModel @Inject constructor(
             store.setActiveOrder(active)
         }
         val next = when {
-            active != null -> DevicePhase.NeedSettle
+            store.pendingCleanup(mac) != null -> DevicePhase.CleanupPending
+            active?.mac.equals(mac, ignoreCase = true) -> DevicePhase.NeedSettle
             error.message == "设备使用中" -> DevicePhase.BusyByOther
             else -> DevicePhase.Idle
         }

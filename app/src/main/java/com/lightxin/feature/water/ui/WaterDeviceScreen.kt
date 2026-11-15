@@ -188,6 +188,7 @@ fun WaterDeviceScreen(
             else -> LxPrimaryButton(
                 text = when (phase) {
                     DevicePhase.NeedSettle -> "结算"
+                    DevicePhase.CleanupPending -> "重试"
                     DevicePhase.BusyByOther -> "设备使用中"
                     else -> if (device?.bigTypeId == WaterDevice.TYPE_DRINKING) "开始接水" else "开始洗澡"
                 },
@@ -195,10 +196,12 @@ fun WaterDeviceScreen(
                     when (phase) {
                         DevicePhase.Idle -> ensureBluetoothThen { viewModel.start() }
                         DevicePhase.NeedSettle -> ensureBluetoothThen { viewModel.settle() }
+                        DevicePhase.CleanupPending -> ensureBluetoothThen { viewModel.settle() }
                         else -> Unit
                     }
                 },
-                enabled = phase == DevicePhase.Idle || phase == DevicePhase.NeedSettle,
+                enabled = phase == DevicePhase.Idle || phase == DevicePhase.NeedSettle ||
+                    phase == DevicePhase.CleanupPending,
             )
         }
     }
@@ -293,6 +296,12 @@ fun WaterDeviceScreen(
                             if (target == DevicePhase.NeedSettle) {
                                 item(key = "needSettle") {
                                     LxCallout(tone = LxTone.Warning, title = "上次使用未结算")
+                                    Spacer(Modifier.height(12.dp))
+                                }
+                            }
+                            if (target == DevicePhase.CleanupPending) {
+                                item(key = "cleanupPending") {
+                                    LxCallout(tone = LxTone.Warning, title = "账单已结清，设备待恢复")
                                     Spacer(Modifier.height(12.dp))
                                 }
                             }

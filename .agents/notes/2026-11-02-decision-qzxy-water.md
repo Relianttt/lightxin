@@ -29,7 +29,8 @@ tags: [qzxy, water, bluetooth, network]
   - 没有成功的 `0x23` 绝不调 `rateOrder`；
   - `rateOrder` 成功到 `upload/data`（或 `upload/fail`）成功前，`ActiveOrder` 一直存在；
   - 上传失败保留 `ActiveOrder`，重试**重走整个结算流程**（重新取 `0x23` 的 randomNumber）；
-  - `0x86` 写回失败只记日志，不影响结算结果（服务端已入账）。
+    设备空闲且服务端明确返回「未找到订单」时，按[本地旧记录恢复](2026-11-15-learning-qzxy-idle-stale-order.md)静默清理匹配设备的记录；不视为完成结算。
+  - `0x86` 写回失败不影响服务端已入账的事实；恢复策略由[结算与设备清理分离](2026-11-15-decision-qzxy-settlement-recovery.md)取代：持久化确认包，查询设备空闲状态，支持后续只恢复设备。
   - `ActiveOrder.opened`：`0x21` 写费率成功后置 true，重进设备页据此恢复「使用中」；结算失败回落 false 显示「未结算」。旧数据缺字段按 false。
 - **`0x22` 关阀失败容忍**：设备可能已自行关阀，关阀应答不决定结算成败，继续走 `0x85` 采集。
 - **传输层按 `bigTypeId` 选**：热水表走 `BleTransport`（`FF00`，写 `FF02` 每包 ≤20 字节，收 `FF01` 通知），饮水机走 `SppTransport`；帧协议、下单与结算编排共用。两者都有 btsnoop 实证（报告 §9.11），HTTP 字段里没有通道标志。
