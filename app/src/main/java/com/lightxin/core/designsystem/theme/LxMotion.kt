@@ -190,14 +190,15 @@ fun Modifier.lxStaggerEnter(index: Int, play: Boolean): Modifier {
 }
 
 /**
- * 数值滚动：首次从 0 走到 [target] 用 [LxMotion.CountUpMs]，之后的变化用更短的 [LxMotion.StateMs]，
- * 避免刷新时数字又从头跑一遍。
+ * 数值滚动：首次从 0 走到非零 [target] 用 [LxMotion.CountUpMs]，之后的变化用更短的 [LxMotion.StateMs]，
+ * 避免刷新时数字又从头跑一遍；初始占位为 0 时不消耗首次时长。
  */
 @Composable
 fun rememberLxCountUp(target: Float, delayMs: Int = 0): State<Float> {
     val anim = remember { Animatable(0f) }
     var first by remember { mutableStateOf(true) }
     LaunchedEffect(target) {
+        if (first && target == 0f && anim.value == 0f) return@LaunchedEffect
         val durationMs = if (first) LxMotion.CountUpMs else LxMotion.StateMs
         anim.animateTo(target, tween(durationMs, delayMs, LxMotion.EaseEnter))
         first = false

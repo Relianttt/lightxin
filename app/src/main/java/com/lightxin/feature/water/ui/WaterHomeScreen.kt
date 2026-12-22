@@ -72,7 +72,6 @@ import com.lightxin.core.designsystem.component.LxPageHeader
 import com.lightxin.core.designsystem.component.LxPanel
 import com.lightxin.core.designsystem.component.LxPrimaryButton
 import com.lightxin.core.designsystem.component.LxSectionLabel
-import com.lightxin.core.designsystem.component.LxSkeletonBlock
 import com.lightxin.core.designsystem.component.LxStatus
 import com.lightxin.core.designsystem.component.LxTextAction
 import com.lightxin.core.designsystem.component.LxTone
@@ -91,11 +90,14 @@ import com.lightxin.core.designsystem.theme.LxTint
 import com.lightxin.core.designsystem.theme.LxMotion
 import com.lightxin.core.designsystem.theme.lxStaggerEnter
 import com.lightxin.core.designsystem.theme.lxPressable
+import com.lightxin.core.designsystem.theme.rememberLxCountUp
 import com.lightxin.feature.water.domain.RecentDevice
 import com.lightxin.feature.water.domain.deviceSubtitle
 import com.lightxin.feature.water.domain.deviceTitle
+import com.lightxin.feature.water.domain.formatLi
 import com.lightxin.feature.water.domain.formatYuan
 import com.lightxin.feature.water.domain.parseDeviceCode
+import kotlin.math.roundToLong
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -321,6 +323,11 @@ private fun BalancePanel(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val targetYuan = remember(balance) { balance?.trim()?.toBigDecimalOrNull() }
+    val targetFloat = targetYuan?.toFloat() ?: 0f
+    val animated by rememberLxCountUp(targetFloat)
+    val showFailure = balance == null && !loading
+
     LxPanel(radius = LxRadiusLg, padding = 20.dp, modifier = modifier.fillMaxWidth()) {
         LxSectionLabel("余额")
         Row(
@@ -328,28 +335,29 @@ private fun BalancePanel(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            when {
-                balance != null -> Text(
-                    text = formatYuan(balance),
+            if (showFailure) {
+                Text(
+                    text = "—",
+                    fontSize = 34.sp,
+                    lineHeight = 40.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = LxText,
+                )
+                LxTextAction(text = "重试", onClick = onRetry)
+            } else {
+                val text = when {
+                    balance != null && targetYuan == null -> "—"
+                    balance != null && animated == targetFloat -> formatYuan(balance)
+                    else -> formatLi((animated * 100f).roundToLong() * 10L)
+                }
+                Text(
+                    text = text,
                     fontSize = 34.sp,
                     lineHeight = 40.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = LxText,
                     style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
                 )
-
-                loading -> LxSkeletonBlock(height = 40.dp, widthFraction = 0.4f)
-
-                else -> {
-                    Text(
-                        text = "—",
-                        fontSize = 34.sp,
-                        lineHeight = 40.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = LxText,
-                    )
-                    LxTextAction(text = "重试", onClick = onRetry)
-                }
             }
         }
     }

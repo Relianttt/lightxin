@@ -182,12 +182,12 @@ class QzxyLoginViewModel @Inject constructor(
 
 data class WaterHomeUiState(
     val balance: String? = null,
-    val balanceLoading: Boolean = false,
+    val balanceLoading: Boolean = true,
     val recentDevices: List<RecentDevice> = emptyList(),
     /** 本地「最近使用」读出来之前不显示空状态，避免进页时闪一下「还没有使用过的设备」。 */
     val localLoaded: Boolean = false,
     val activeOrder: ActiveOrder? = null,
-    // 仅下拉刷新时为 true；首次加载只显示骨架，不出刷新圈
+    // 仅下拉刷新时为 true；首次加载不出刷新圈
     val isRefreshing: Boolean = false,
     val nearby: List<NearbyEntry> = emptyList(),
     val nearbyScan: NearbyScan = NearbyScan.Idle,
