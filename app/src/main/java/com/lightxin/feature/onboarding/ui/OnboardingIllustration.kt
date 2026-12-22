@@ -1,375 +1,529 @@
 package com.lightxin.feature.onboarding.ui
 
-import androidx.compose.animation.core.EaseInOut
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import android.content.Context
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PathMeasure
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.RadialGradient
+import android.graphics.Shader
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.core.graphics.PathParser
+import com.lightxin.R
+import com.lightxin.core.designsystem.theme.LxAccent
+import com.lightxin.core.designsystem.theme.LxCanvas
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import kotlin.math.floor
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
+import kotlin.math.sqrt
 
-// viewBox 内坐标系：390 x 280
+// ── 动画节奏（秒，与 prototype/欢迎动画/demo_v4.html 一致）──
+private const val T_SPLASH_HOLD = 0.16f       // 衔接系统 Splash 放行首帧后的短暂停留
+private const val T_RISE_DUR = 0.72f          // 上移 + 缩小(2.4x→1.0x) + 变色 + 化丝 全部在此段完成
+private const val T_RISE_END = T_SPLASH_HOLD + T_RISE_DUR
+private const val T_TOP_HOLD = 0.34f          // 抵达顶部后纯净静止停留（无颜色/形态变化）
+private const val T_PULL = T_RISE_END + T_TOP_HOLD
+
+// ── 抽丝与描边速度（场景坐标系 390×255，px/s）──
+private const val V_PULL = 210f
+private const val V_DRAW = 680f
+private const val ACC = 1020f
+private const val DEC = 680f
+private const val V_MIN = 45f
+private const val DT = 1f / 120f
+private const val H_STEP = 0.25f
+private const val L_BLEND = 56f               // 实时剥离点到过渡弧线的衔接长度（消除直线横穿字形）
+
 private const val VB_W = 390f
-private const val VB_H = 280f
+private const val LOGO_TARGET_Y = 134f
+private const val LOGO_BASE_SCALE = 0.0086f
+private const val SCALE_SPLASH = 2.4f         // 真实 Android 12+ Splash 视觉比例
 
-// 色板（与原型 SVG 的十六进制值一一对应）
-private val SkyCream = Color(0xFFFAF7F2)
-private val HorizonGlow = Color(0xFFFAC775)
-private val GroundSand = Color(0xFFEDE7DB)
-private val PathFill = Color(0xFFD4CEC4)
-private val PathEdge = Color(0xFFC4B99A)
-private val BuildingBase = Color(0xFFDDD5C5)
-private val BuildingTop = Color(0xFFC4BDB0)
-private val WindowBlue = Color(0xFFA8C4D8)
-private val WindowAmber = Color(0xFFFAC775)
-private val TrunkBrown = Color(0xFFB4A48A)
-private val LeavesDark = Color(0xFF6B8F71)
-private val LeavesLight = Color(0xFF7A9A6E)
-private val BirdInk = Color(0xFFB4A48A)
-private val FigureHair = Color(0xFF5A4832)
-private val FigureBodyTerra = Color(0xFFC4704B)
-private val FigureBodySage = Color(0xFF6B8F71)
-private val PillarShade = Color(0x0A000000)
-private val DoorLine = Color(0x14000000)
+// ── 色板（与 ClaudeTokens / colors.xml 严格对齐，底色统一为 LxCanvas 无分界线）──
+private val BuildingFillLight = Color(0xFFFFFFFF)
+private val BuildingFillDark = Color(0xFF30302E)
+private val PlaqueFillLight = Color(0xFFF5F4ED)
+private val PlaqueFillDark = Color(0xFF2C2C2A)
+private val InkLight = Color(0xFF2B3A3F)
+private val InkDark = Color(0xFFE6E1D6)
+private val TerraSplash = Color(0xFFC4704B)
 
 /**
- * 欢迎页上半屏插画：校园晨景，含多组独立动效。
- * 调用方设置宽度即可，高度按 viewBox 比例锁定。
+ * 欢迎页全屏 Splash 衔接 + 抽丝剥茧教学楼插画动效。
+ *
+ * 首帧与系统 Splash（全屏居中裸陶土 AIIT 字形、无方底）无缝衔接：
+ * 上移过程同步缩小、变色、化丝 → 顶部纯净停顿 → 抽丝勾勒教学楼 → 填色、径向墨线晕开与门牌揭示。
  */
 @Composable
-fun OnboardingIllustration(modifier: Modifier = Modifier) {
-    val trans = rememberInfiniteTransition(label = "onboardingIllus")
+fun OnboardingIllustration(
+    modifier: Modifier = Modifier,
+    onTextReveal: () -> Unit = {},
+) {
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val isDark = isSystemInDarkTheme()
+    val statusBarTopPx = WindowInsets.statusBars.getTop(density).toFloat()
 
-    // 地平线晨光呼吸（14s ease-in-out）
-    val dawnAlpha by trans.animateFloat(
-        initialValue = 0.06f,
-        targetValue = 0.22f,
-        animationSpec = infiniteRepeatable(tween(14_000, easing = EaseInOut), RepeatMode.Reverse),
-        label = "dawn",
-    )
+    val splashBg = LxCanvas
+    val buildingFill = if (isDark) BuildingFillDark else BuildingFillLight
+    val plaqueFill = if (isDark) PlaqueFillDark else PlaqueFillLight
+    val inkColor = if (isDark) InkDark else InkLight
+    val terraTarget = LxAccent
 
-    // 太阳浮动 + 光芒脉动
-    val sunY by trans.animateFloat(
-        initialValue = 0f,
-        targetValue = -8f,
-        animationSpec = infiniteRepeatable(tween(7_000, easing = EaseInOut), RepeatMode.Reverse),
-        label = "sunY",
-    )
-    val rayOpacity by trans.animateFloat(
-        initialValue = 0.3f,
-        targetValue = 0.85f,
-        animationSpec = infiniteRepeatable(tween(3_500, easing = EaseInOut), RepeatMode.Reverse),
-        label = "rayOp",
-    )
+    val splashPainter = painterResource(R.drawable.splash_logo)
+    var scene by remember { mutableStateOf<OnboardingSceneData?>(null) }
+    var elapsedSec by remember { mutableFloatStateOf(0f) }
 
-    // 云飘
-    val cloud1X by trans.animateFloat(
-        initialValue = 0f,
-        targetValue = 14f,
-        animationSpec = infiniteRepeatable(tween(16_000, easing = EaseInOut), RepeatMode.Reverse),
-        label = "cloud1",
-    )
-    val cloud2X by trans.animateFloat(
-        initialValue = 0f,
-        targetValue = -10f,
-        animationSpec = infiniteRepeatable(tween(11_000, easing = EaseInOut), RepeatMode.Reverse),
-        label = "cloud2",
-    )
-
-    // 树摇摆（两棵树各自周期，第二棵延迟 700ms）
-    val treeAngle1 by trans.animateFloat(
-        initialValue = -1.0f,
-        targetValue = 1.2f,
-        animationSpec = infiniteRepeatable(tween(5_800, easing = EaseInOut), RepeatMode.Reverse),
-        label = "tree1",
-    )
-    val treeAngle2 by trans.animateFloat(
-        initialValue = -0.9f,
-        targetValue = 1.1f,
-        animationSpec = infiniteRepeatable(tween(6_400, easing = EaseInOut), RepeatMode.Reverse),
-        label = "tree2",
-    )
-
-    // 窗户辉光（6 组独立错相，覆盖主楼/宿舍/右楼代表性窗户）
-    val winGlow1 by trans.animateFloat(0.5f, 0.9f, infiniteRepeatable(tween(5_200, easing = EaseInOut), RepeatMode.Reverse), "w1")
-    val winGlow2 by trans.animateFloat(0.9f, 0.5f, infiniteRepeatable(tween(4_600, easing = EaseInOut), RepeatMode.Reverse), "w2")
-    val winGlow3 by trans.animateFloat(0.5f, 0.85f, infiniteRepeatable(tween(6_000, easing = EaseInOut), RepeatMode.Reverse), "w3")
-    val winGlow4 by trans.animateFloat(0.9f, 0.55f, infiniteRepeatable(tween(4_100, easing = EaseInOut), RepeatMode.Reverse), "w4")
-    val winGlow5 by trans.animateFloat(0.55f, 0.9f, infiniteRepeatable(tween(5_700, easing = EaseInOut), RepeatMode.Reverse), "w5")
-    val winGlow6 by trans.animateFloat(0.9f, 0.5f, infiniteRepeatable(tween(4_900, easing = EaseInOut), RepeatMode.Reverse), "w6")
-
-    // 两个走路小人（18s / 22s 线性循环，walk 沿路径上移 + 两端淡入淡出）
-    val walk1 by trans.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(18_000, easing = LinearEasing)),
-        label = "walk1",
-    )
-    val walk2 by trans.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(22_000, easing = LinearEasing)),
-        label = "walk2",
-    )
-
-    Canvas(
-        modifier = modifier
-            .fillMaxWidth()
-            .aspectRatio(VB_W / VB_H),
-    ) {
-        val scale = size.width / VB_W
-        val sx = { x: Float -> x * scale }
-        val sy = { y: Float -> y * scale }
-
-        // ── 天空底 ──
-        drawRect(color = SkyCream, size = size)
-
-        // ── 地平线晨光椭圆 ──
-        val glowCenter = Offset(sx(195f), sy(192f))
-        val glowSize = Size(sx(280f * 2), sy(30f * 2))
-        translate(left = glowCenter.x - glowSize.width / 2, top = glowCenter.y - glowSize.height / 2) {
-            drawOval(color = HorizonGlow.copy(alpha = dawnAlpha), size = glowSize)
+    LaunchedEffect(Unit) {
+        scene = withContext(Dispatchers.Default) {
+            OnboardingSceneData.load(context)
         }
+    }
 
-        // ── 地面 ──
-        drawRect(color = GroundSand, topLeft = Offset(0f, sy(192f)), size = Size(size.width, sy(88f)))
-
-        // ── 小径（梯形） ──
-        val pathTrap = Path().apply {
-            moveTo(sx(177f), sy(192f))
-            lineTo(sx(213f), sy(192f))
-            lineTo(sx(220f), sy(280f))
-            lineTo(sx(170f), sy(280f))
-            close()
-        }
-        drawPath(path = pathTrap, color = PathFill.copy(alpha = 0.55f))
-        drawLine(PathEdge.copy(alpha = 0.4f), Offset(sx(177f), sy(192f)), Offset(sx(170f), sy(280f)), strokeWidth = 0.5f * scale)
-        drawLine(PathEdge.copy(alpha = 0.4f), Offset(sx(213f), sy(192f)), Offset(sx(220f), sy(280f)), strokeWidth = 0.5f * scale)
-
-        // ── 云 1（左上）──
-        translate(left = cloud1X * scale, top = 0f) {
-            drawOval(
-                color = GroundSand.copy(alpha = 0.75f),
-                topLeft = Offset(sx(248f - 38f), sy(58f - 15f)),
-                size = Size(sx(76f), sy(30f)),
-            )
-            drawOval(
-                color = GroundSand.copy(alpha = 0.75f),
-                topLeft = Offset(sx(270f - 24f), sy(48f - 13f)),
-                size = Size(sx(48f), sy(26f)),
-            )
-            drawOval(
-                color = GroundSand.copy(alpha = 0.65f),
-                topLeft = Offset(sx(228f - 18f), sy(55f - 11f)),
-                size = Size(sx(36f), sy(22f)),
-            )
-        }
-
-        // ── 云 2（右上）──
-        translate(left = cloud2X * scale, top = 0f) {
-            drawOval(
-                color = GroundSand.copy(alpha = 0.55f),
-                topLeft = Offset(sx(340f - 26f), sy(82f - 11f)),
-                size = Size(sx(52f), sy(22f)),
-            )
-            drawOval(
-                color = GroundSand.copy(alpha = 0.5f),
-                topLeft = Offset(sx(357f - 16f), sy(75f - 9f)),
-                size = Size(sx(32f), sy(18f)),
-            )
-        }
-
-        // ── 太阳组（整体上下浮动）──
-        translate(left = 0f, top = sunY * scale) {
-            // 8 条主射线 + 4 条斜射线（透明度随 rayOpacity）
-            val rayColor = HorizonGlow.copy(alpha = rayOpacity)
-            val rayStroke = 2.2f * scale
-            val rayStrokeThin = 1.6f * scale
-            val rayLines = listOf(
-                Pair(Offset(sx(64f), sy(70f)), Offset(sx(64f), sy(57f))),
-                Pair(Offset(sx(64f), sy(114f)), Offset(sx(64f), sy(127f))),
-                Pair(Offset(sx(20f), sy(92f)), Offset(sx(7f), sy(92f))),
-                Pair(Offset(sx(108f), sy(92f)), Offset(sx(121f), sy(92f))),
-            )
-            rayLines.forEach { (a, b) ->
-                drawLine(rayColor, a, b, strokeWidth = rayStroke, cap = StrokeCap.Round)
+    LaunchedEffect(scene) {
+        val data = scene ?: return@LaunchedEffect
+        val endSec = data.tDone + 2.2f
+        var startNanos = -1L
+        var textNotified = false
+        while (true) {
+            val now = withFrameNanos { it }
+            if (startNanos < 0L) startNanos = now
+            val t = (now - startNanos) / 1_000_000_000f
+            elapsedSec = t
+            if (!textNotified && t - data.tDone >= 1.35f) {
+                textNotified = true
+                onTextReveal()
             }
-            val rayLinesThin = listOf(
-                Pair(Offset(sx(33f), sy(79f)), Offset(sx(24f), sy(70f))),
-                Pair(Offset(sx(95f), sy(79f)), Offset(sx(104f), sy(70f))),
-                Pair(Offset(sx(33f), sy(105f)), Offset(sx(24f), sy(114f))),
-                Pair(Offset(sx(95f), sy(105f)), Offset(sx(104f), sy(114f))),
-            )
-            rayLinesThin.forEach { (a, b) ->
-                drawLine(rayColor, a, b, strokeWidth = rayStrokeThin, cap = StrokeCap.Round)
+            if (t >= endSec) break
+        }
+    }
+
+    // 复用绘制对象，避免帧内 GC
+    val fillPaint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL } }
+    val strokePaint = remember {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+    }
+    val maskPaint = remember {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+        }
+    }
+    val ropePath = remember { Path() }
+    val outlineSegPath = remember { Path() }
+    val workMatrix = remember { Matrix() }
+
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        if (w <= 0f || h <= 0f) return@Canvas
+
+        val data = scene
+        if (data == null) {
+            // 资产后台解析期间（~15ms）保持完整 Splash 首帧（底色 + 居中 Logo），零闪烁
+            drawRect(color = splashBg, size = size)
+            val iconBox = SCALE_SPLASH * LOGO_BASE_SCALE * (8192f / 0.7f) * (w / VB_W)
+            translate(left = (w - iconBox) / 2f, top = (h - iconBox) / 2f) {
+                with(splashPainter) {
+                    draw(size = Size(iconBox, iconBox))
+                }
             }
-            // 太阳本体
-            drawCircle(color = HorizonGlow.copy(alpha = 0.88f), radius = sx(22f), center = Offset(sx(64f), sy(92f)))
-            drawCircle(color = HorizonGlow.copy(alpha = 0.3f), radius = sx(16f), center = Offset(sx(64f), sy(92f)))
+            return@Canvas
         }
 
-        // ── 小鸟剪影（三条曲线）──
-        val birdStroke = Stroke(width = 1.5f * scale, cap = StrokeCap.Round)
-        listOf(
-            Triple(138f, 46f, 0.55f),
-            Triple(150f, 39f, 0.5f),
-            Triple(165f, 52f, 0.4f),
-        ).forEach { (x, y, a) ->
-            val bird = Path().apply {
-                moveTo(sx(x), sy(y))
-                quadraticTo(sx(x + 3f), sy(y - 3f), sx(x + 6f), sy(y))
+        val t = elapsedSec
+        val sceneScale = w / VB_W
+        val illusTop = statusBarTopPx
+
+        val riseP = easeInOut(prog(t, T_SPLASH_HOLD, T_RISE_DUR))
+        val toLineP = easeInOut(prog(riseP, 0.35f, 0.63f))
+        val activeTerra = lerp(TerraSplash, terraTarget, riseP)
+
+        val s = data.headS(t)
+        val td = t - data.tDone
+
+        drawIntoCanvas { composeCanvas ->
+            val nc = composeCanvas.nativeCanvas
+
+            // ── 场景坐标系（映射 390×255 到屏幕顶部插画区）──
+            nc.save()
+            nc.translate(0f, illusTop)
+            nc.scale(sceneScale, sceneScale)
+
+            // 4a. 建筑底色 + 门牌底色
+            val baseAlpha = easeOut(prog(td, 0f, 0.60f))
+            if (baseAlpha > 0.001f) {
+                nc.save()
+                nc.translate(8f, 84f)
+                nc.scale(0.15701f, 0.15701f)
+                fillPaint.color = buildingFill.copy(alpha = baseAlpha).toArgb()
+                nc.drawPath(data.baseBuildingPath, fillPaint)
+                fillPaint.color = plaqueFill.copy(alpha = baseAlpha).toArgb()
+                nc.drawRect(776f, 756f, 776f + 862f, 756f + 152f, fillPaint)
+                nc.restore()
             }
-            drawPath(bird, color = BirdInk.copy(alpha = a), style = birdStroke)
-        }
 
-        // ── 左侧宿舍楼 ──
-        drawRect(BuildingBase, Offset(sx(36f), sy(126f)), Size(sx(76f), sy(66f)))
-        drawRect(BuildingTop, Offset(sx(30f), sy(118f)), Size(sx(88f), sy(11f)))
-        // 宿舍窗户两行（6 扇，复用 3 个动画值，错相）
-        val dormWin = listOf(
-            Triple(44f, 135f, WindowBlue.copy(alpha = winGlow1 * 0.6f)),
-            Triple(63f, 135f, WindowAmber.copy(alpha = winGlow2 * 0.68f)),
-            Triple(82f, 135f, WindowBlue.copy(alpha = winGlow3 * 0.55f)),
-            Triple(44f, 153f, WindowAmber.copy(alpha = winGlow2 * 0.7f)),
-            Triple(63f, 153f, WindowBlue.copy(alpha = winGlow4 * 0.5f)),
-            Triple(82f, 153f, WindowAmber.copy(alpha = winGlow5 * 0.62f)),
-        )
-        dormWin.forEach { (x, y, c) ->
-            drawRect(c, Offset(sx(x), sy(y)), Size(sx(13f), sy(11f)))
-        }
-        // 宿舍门
-        drawRect(PathEdge, Offset(sx(63f), sy(172f)), Size(sx(16f), sy(20f)))
+            // 3. 教学楼外轮廓描边
+            val drawn = (s - data.transitLen).coerceIn(0f, data.outlineTrajLen)
+            val outlineOut = easeInOut(prog(td, 0.85f, 0.65f))
+            val outlineAlpha = 1f - outlineOut
+            if (drawn > 0f && outlineAlpha > 0.001f) {
+                val segLen = data.outlineSvgLen * (drawn / data.outlineTrajLen)
+                outlineSegPath.reset()
+                data.outlineMeasure.getSegment(0f, segLen, outlineSegPath, true)
+                strokePaint.color = terraTarget.copy(alpha = outlineAlpha).toArgb()
+                strokePaint.strokeWidth = 1.15f
+                nc.drawPath(outlineSegPath, strokePaint)
+            }
 
-        // ── 中央主楼 ──
-        drawRect(BuildingBase, Offset(sx(148f), sy(82f)), Size(sx(94f), sy(110f)))
-        drawRect(BuildingTop, Offset(sx(141f), sy(73f)), Size(sx(108f), sy(13f)))
-        drawRect(PillarShade, Offset(sx(156f), sy(86f)), Size(sx(3.5f), sy(106f)))
-        drawRect(PillarShade, Offset(sx(230f), sy(86f)), Size(sx(3.5f), sy(106f)))
-        // 主楼窗户 3 行 x 3 列 = 9 扇（复用 6 个动画值）
-        val mainWin = listOf(
-            Triple(158f, 95f, WindowBlue.copy(alpha = winGlow3 * 0.62f)),
-            Triple(181f, 95f, WindowAmber.copy(alpha = winGlow2 * 0.7f)),
-            Triple(204f, 95f, WindowBlue.copy(alpha = winGlow5 * 0.55f)),
-            Triple(158f, 117f, WindowAmber.copy(alpha = winGlow6 * 0.65f)),
-            Triple(181f, 117f, WindowBlue.copy(alpha = winGlow1 * 0.6f)),
-            Triple(204f, 117f, WindowAmber.copy(alpha = winGlow4 * 0.7f)),
-            Triple(158f, 139f, WindowBlue.copy(alpha = winGlow2 * 0.5f)),
-            Triple(181f, 139f, WindowAmber.copy(alpha = winGlow5 * 0.62f)),
-            Triple(204f, 139f, WindowBlue.copy(alpha = winGlow3 * 0.55f)),
-        )
-        mainWin.forEach { (x, y, c) ->
-            drawRect(c, Offset(sx(x), sy(y)), Size(sx(17f), sy(14f)))
-        }
-        // 主楼大门（带中缝）
-        drawRect(PathEdge, Offset(sx(178f), sy(164f)), Size(sx(24f), sy(28f)))
-        drawLine(DoorLine, Offset(sx(190f), sy(164f)), Offset(sx(190f), sy(192f)), strokeWidth = 1f * scale)
+            // 4b. 建筑墨线（由主楼中心 (1190, 470) 向外径向晕开）+ 门牌文字
+            val inkRadius = 1900f * easeInOut(prog(td, 0.15f, 1.25f))
+            if (inkRadius > 1f) {
+                nc.save()
+                nc.translate(8f, 84f)
+                nc.scale(0.15701f, 0.15701f)
 
-        // ── 右楼 ──
-        drawRect(BuildingBase, Offset(sx(284f), sy(104f)), Size(sx(78f), sy(88f)))
-        drawRect(BuildingTop, Offset(sx(278f), sy(96f)), Size(sx(90f), sy(11f)))
-        val rightWin = listOf(
-            Triple(292f, 114f, WindowAmber.copy(alpha = winGlow4 * 0.66f)),
-            Triple(312f, 114f, WindowBlue.copy(alpha = winGlow6 * 0.55f)),
-            Triple(332f, 114f, WindowAmber.copy(alpha = winGlow3 * 0.6f)),
-            Triple(292f, 133f, WindowBlue.copy(alpha = winGlow1 * 0.5f)),
-            Triple(312f, 133f, WindowAmber.copy(alpha = winGlow2 * 0.65f)),
-            Triple(332f, 133f, WindowBlue.copy(alpha = winGlow5 * 0.55f)),
-        )
-        rightWin.forEach { (x, y, c) ->
-            drawRect(c, Offset(sx(x), sy(y)), Size(sx(14f), sy(12f)))
-        }
-        drawRect(PathEdge, Offset(sx(310f), sy(158f)), Size(sx(18f), sy(34f)))
+                if (inkRadius < 1895f) {
+                    val layerId = nc.saveLayer(0f, 0f, 2400f, 1000f, null)
+                    fillPaint.color = inkColor.toArgb()
+                    nc.drawPath(data.inkMainPath, fillPaint)
+                    maskPaint.shader = RadialGradient(
+                        1190f,
+                        470f,
+                        inkRadius,
+                        intArrayOf(0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt(), 0x00FFFFFF),
+                        floatArrayOf(0f, 0.72f, 1f),
+                        Shader.TileMode.CLAMP,
+                    )
+                    nc.drawRect(0f, 0f, 2400f, 1000f, maskPaint)
+                    nc.restoreToCount(layerId)
+                } else {
+                    fillPaint.color = inkColor.toArgb()
+                    nc.drawPath(data.inkMainPath, fillPaint)
+                }
 
-        // ── 左树（从根部旋转） ──
-        rotate(degrees = treeAngle1, pivot = Offset(sx(121.5f), sy(192f))) {
-            drawRect(TrunkBrown, Offset(sx(119f), sy(157f)), Size(sx(5f), sy(35f)))
-            drawOval(LeavesLight.copy(alpha = 0.82f), Offset(sx(121.5f - 16f), sy(150f - 17f)), Size(sx(32f), sy(34f)))
-            drawOval(LeavesDark.copy(alpha = 0.4f), Offset(sx(121.5f - 10f), sy(142f - 11f)), Size(sx(20f), sy(22f)))
-        }
-        // ── 右树 ──
-        rotate(degrees = treeAngle2, pivot = Offset(sx(254f), sy(192f))) {
-            drawRect(TrunkBrown, Offset(sx(252f), sy(162f)), Size(sx(4f), sy(30f)))
-            drawOval(LeavesDark.copy(alpha = 0.78f), Offset(sx(254f - 14f), sy(156f - 15f)), Size(sx(28f), sy(30f)))
-        }
+                // 门牌中文（从左到右揭示）
+                val zhW = 660f * easeInOut(prog(td, 1.15f, 0.58f))
+                if (zhW > 0.5f) {
+                    nc.save()
+                    nc.clipRect(890f, 750f, 890f + zhW, 910f)
+                    fillPaint.color = inkColor.toArgb()
+                    nc.drawPath(data.zhPath, fillPaint)
+                    nc.restore()
+                }
 
-        // ── 灌木（静态） ──
-        drawOval(LeavesLight.copy(alpha = 0.45f), Offset(sx(138f - 18f), sy(193f - 10f)), Size(sx(36f), sy(20f)))
-        drawOval(LeavesDark.copy(alpha = 0.4f), Offset(sx(252f - 16f), sy(193f - 9f)), Size(sx(32f), sy(18f)))
-        drawOval(LeavesLight.copy(alpha = 0.35f), Offset(sx(280f - 12f), sy(193f - 8f)), Size(sx(24f), sy(16f)))
+                // 门牌英文（轻淡入）
+                val enAlpha = 0.92f * easeOut(prog(td, 1.45f, 0.45f))
+                if (enAlpha > 0.001f) {
+                    fillPaint.color = inkColor.copy(alpha = enAlpha).toArgb()
+                    nc.drawPath(data.enPath, fillPaint)
+                }
 
-        // ── 小人 1（terra 衣）── 沿路径上移 0 → -78px
-        drawFigure(
-            baseX = 198f,
-            baseY = 270f,
-            translateY = -78f * walk1,
-            translateX = -6f * walk1,
-            alpha = walkAlpha(walk1, edgeFade = 0.08f, maxA = 0.85f),
-            headR = 2.2f,
-            bodyRx = 2.4f,
-            bodyRy = 3.4f,
-            bodyColor = FigureBodyTerra,
-            scale = scale,
-        )
-        // ── 小人 2（sage 衣），路径略不同 ──
-        drawFigure(
-            baseX = 190f,
-            baseY = 274f,
-            translateY = -70f * walk2,
-            translateX = 4f * walk2,
-            alpha = walkAlpha(walk2, edgeFade = 0.10f, maxA = 0.75f),
-            headR = 2f,
-            bodyRx = 2.2f,
-            bodyRy = 3.1f,
-            bodyColor = FigureBodySage,
-            scale = scale,
-        )
+                nc.restore()
+            }
+
+            nc.restore()
+
+            // ── 屏幕像素坐标系：Splash Logo 居中上移缩小 + 抽丝细线同步衔接 ──
+            val startCenterY = h / 2f
+            val targetCenterY = illusTop + LOGO_TARGET_Y * sceneScale
+            val curCenterY = startCenterY + (targetCenterY - startCenterY) * riseP
+            val curScale = SCALE_SPLASH + (1f - SCALE_SPLASH) * riseP
+
+            // 1. Splash 实心陶土字形（上移段内同步缩小、变色并柔和褪去）
+            val solidAlpha = 1f - toLineP
+            if (solidAlpha > 0.001f) {
+                nc.save()
+                nc.translate(w / 2f, curCenterY)
+                val glyphScale = curScale * LOGO_BASE_SCALE * sceneScale
+                nc.scale(glyphScale, glyphScale)
+                nc.translate(-4150f, -3863f)
+                fillPaint.color = activeTerra.copy(alpha = solidAlpha).toArgb()
+                nc.drawPath(data.logoPath, fillPaint)
+                nc.restore()
+            }
+
+            // 2. 抽丝细线：上移期随 Logo 同步缩放显影（恒定细线宽），抵达后稳稳停顿，再顺滑抽丝
+            if (toLineP > 0.001f && data.buildRopePath(s, ropePath)) {
+                nc.save()
+                if (riseP < 1f) {
+                    // 映射到屏幕中心坐标，与实心 Logo 像素级对齐，同时保持视觉线宽恒定
+                    workMatrix.reset()
+                    workMatrix.postTranslate(-195f, -LOGO_TARGET_Y)
+                    workMatrix.postScale(curScale * sceneScale, curScale * sceneScale)
+                    workMatrix.postTranslate(w / 2f, curCenterY)
+                    ropePath.transform(workMatrix)
+                    strokePaint.strokeWidth = 1.15f * sceneScale
+                } else {
+                    nc.translate(0f, illusTop)
+                    nc.scale(sceneScale, sceneScale)
+                    strokePaint.strokeWidth = 1.15f
+                }
+                strokePaint.color = activeTerra.copy(alpha = toLineP).toArgb()
+                nc.drawPath(ropePath, strokePaint)
+                nc.restore()
+            }
+        }
     }
 }
 
-/** 走路小人两端淡入淡出：8% / 10% 边缘曲线，中段保持 maxA */
-private fun walkAlpha(t: Float, edgeFade: Float, maxA: Float): Float = when {
-    t < edgeFade -> (t / edgeFade) * maxA
-    t > 1f - edgeFade -> ((1f - t) / edgeFade) * maxA
-    else -> maxA
+private class OnboardingSceneData(
+    val logoPath: Path,
+    val baseBuildingPath: Path,
+    val inkMainPath: Path,
+    val zhPath: Path,
+    val enPath: Path,
+    val outlineMeasure: PathMeasure,
+    val outlineSvgLen: Float,
+    private val ropeX: FloatArray,
+    private val ropeY: FloatArray,
+    private val trajX: FloatArray,
+    private val trajY: FloatArray,
+    val transitLen: Float,
+    val outlineTrajLen: Float,
+    private val sTable: FloatArray,
+    val tDone: Float,
+) {
+    private val ropeCount: Int = ropeX.size
+
+    fun headS(t: Float): Float {
+        if (t <= T_PULL) return 0f
+        val f = ((t - T_PULL) / DT).coerceIn(0f, (sTable.size - 1).toFloat())
+        val i = floor(f).toInt()
+        val j = min(i + 1, sTable.size - 1)
+        return sTable[i] + (sTable[j] - sTable[i]) * (f - i)
+    }
+
+    /** 构建抽丝路径；完全抽完并全部铺入外轮廓后返回 false。 */
+    fun buildRopePath(s: Float, out: Path): Boolean {
+        out.reset()
+        if (s <= 0f) {
+            out.moveTo(ropeX[0], ropeY[0])
+            for (i in 1 until ropeCount) {
+                out.lineTo(ropeX[i], ropeY[i])
+            }
+            return true
+        }
+        val k = min(ropeCount - 1, floor(s).toInt())
+        val start = if (s > transitLen) min(ropeCount - 1, floor(s - transitLen).toInt()) else 0
+        if (start >= ropeCount - 1) return false
+
+        val peelIdx = min((ropeCount - 1).toFloat(), s)
+        val pi = floor(peelIdx).toInt()
+        val pf = peelIdx - pi
+        val pj = min(pi + 1, ropeCount - 1)
+        val peelX = ropeX[pi] + (ropeX[pj] - ropeX[pi]) * pf
+        val peelY = ropeY[pi] + (ropeY[pj] - ropeY[pi]) * pf
+        val dx = peelX - ropeX[0]
+        val dy = peelY - ropeY[0]
+
+        for (i in start..k) {
+            val dist = s - i
+            val w = 1f - smooth(0f, L_BLEND, dist)
+            val tf = (dist / H_STEP).coerceIn(0f, (trajX.size - 1).toFloat())
+            val ti = floor(tf).toInt()
+            val tk = tf - ti
+            val tj = min(ti + 1, trajX.size - 1)
+            val px = trajX[ti] + (trajX[tj] - trajX[ti]) * tk + dx * w
+            val py = trajY[ti] + (trajY[tj] - trajY[ti]) * tk + dy * w
+            if (i == start) out.moveTo(px, py) else out.lineTo(px, py)
+        }
+        if (s < ropeCount - 1) {
+            out.lineTo(peelX, peelY)
+            for (i in (k + 1) until ropeCount) {
+                out.lineTo(ropeX[i], ropeY[i])
+            }
+        }
+        return true
+    }
+
+    companion object {
+        fun load(context: Context): OnboardingSceneData {
+            val raw = context.assets.open("onboarding_scene.json").bufferedReader().use { it.readText() }
+            val json = JSONObject(raw)
+
+            val logoPath = parseEvenOddPath(json.getString("logoPath"))
+            val baseBuildingPath = parseEvenOddPath(json.getString("baseBuildingPath"))
+            val inkMainPath = mergeEvenOddPaths(json.getJSONArray("inkMainPaths"))
+            val zhPath = mergeEvenOddPaths(json.getJSONArray("zhPaths"))
+            val enPath = mergeEvenOddPaths(json.getJSONArray("enPaths"))
+
+            val ropeArr = json.getJSONArray("ropePoints")
+            val ropeX = FloatArray(ropeArr.length())
+            val ropeY = FloatArray(ropeArr.length())
+            for (i in 0 until ropeArr.length()) {
+                val p = ropeArr.getJSONArray(i)
+                ropeX[i] = p.getDouble(0).toFloat()
+                ropeY[i] = p.getDouble(1).toFloat()
+            }
+
+            val olArr = json.getJSONArray("outlinePoints")
+            val olCount = olArr.length()
+            val olX = FloatArray(olCount + 1)
+            val olY = FloatArray(olCount + 1)
+            val outlinePath = Path()
+            for (i in 0 until olCount) {
+                val p = olArr.getJSONArray(i)
+                val x = p.getDouble(0).toFloat()
+                val y = p.getDouble(1).toFloat()
+                olX[i] = x
+                olY[i] = y
+                if (i == 0) outlinePath.moveTo(x, y) else outlinePath.lineTo(x, y)
+            }
+            olX[olCount] = olX[0]
+            olY[olCount] = olY[0]
+            outlinePath.close()
+
+            val outlineMeasure = PathMeasure(outlinePath, false)
+            val outlineSvgLen = outlineMeasure.length
+
+            // 过渡弧线（出线点 → 建筑左下角）
+            val sx = ropeX[0]
+            val sy = ropeY[0]
+            val cx = olX[0]
+            val cy = olY[0]
+            val p1x = sx - 4f
+            val p1y = sy + 68f
+            val p2x = cx
+            val p2y = cy + 30f
+            val trRawX = FloatArray(241)
+            val trRawY = FloatArray(241)
+            for (i in 0..240) {
+                val t = i / 240f
+                val u = 1f - t
+                val u2 = u * u
+                val t2 = t * t
+                trRawX[i] = u2 * u * sx + 3f * u2 * t * p1x + 3f * u * t2 * p2x + t2 * t * cx
+                trRawY[i] = u2 * u * sy + 3f * u2 * t * p1y + 3f * u * t2 * p2y + t2 * t * cy
+            }
+
+            val (trAX, trAY) = resample(trRawX, trRawY, H_STEP)
+            val (trBX, trBY) = resample(olX, olY, H_STEP)
+            val transitLen = (trAX.size - 1) * H_STEP
+            val outlineTrajLen = (trBX.size - 1) * H_STEP
+
+            val totalTraj = trAX.size + trBX.size - 1
+            val trajX = FloatArray(totalTraj)
+            val trajY = FloatArray(totalTraj)
+            System.arraycopy(trAX, 0, trajX, 0, trAX.size)
+            System.arraycopy(trAY, 0, trajY, 0, trAY.size)
+            System.arraycopy(trBX, 1, trajX, trAX.size, trBX.size - 1)
+            System.arraycopy(trBY, 1, trajY, trAY.size, trBY.size - 1)
+            val totalLen = (totalTraj - 1) * H_STEP
+
+            // 预计算线头距离表 s(t)
+            val sList = ArrayList<Float>(1024)
+            sList.add(0f)
+            var s = 0f
+            var v = 0f
+            while (s < totalLen && sList.size < 7200) {
+                var target = V_PULL + (V_DRAW - V_PULL) * smooth(transitLen - 40f, transitLen + 70f, s)
+                target = min(target, V_MIN + sqrt(2f * DEC * max(0f, totalLen - s)))
+                v += (target - v).coerceIn(-ACC * DT, ACC * DT)
+                s = min(totalLen, s + v * DT)
+                sList.add(s)
+            }
+            val sTable = FloatArray(sList.size) { sList[it] }
+            val tDone = T_PULL + (sTable.size - 1) * DT
+
+            return OnboardingSceneData(
+                logoPath = logoPath,
+                baseBuildingPath = baseBuildingPath,
+                inkMainPath = inkMainPath,
+                zhPath = zhPath,
+                enPath = enPath,
+                outlineMeasure = outlineMeasure,
+                outlineSvgLen = outlineSvgLen,
+                ropeX = ropeX,
+                ropeY = ropeY,
+                trajX = trajX,
+                trajY = trajY,
+                transitLen = transitLen,
+                outlineTrajLen = outlineTrajLen,
+                sTable = sTable,
+                tDone = tDone,
+            )
+        }
+
+        private fun parseEvenOddPath(d: String): Path {
+            val path = PathParser.createPathFromPathData(d) ?: Path()
+            path.fillType = Path.FillType.EVEN_ODD
+            return path
+        }
+
+        private fun mergeEvenOddPaths(arr: org.json.JSONArray): Path {
+            val merged = Path().apply { fillType = Path.FillType.EVEN_ODD }
+            for (i in 0 until arr.length()) {
+                val sub = PathParser.createPathFromPathData(arr.getString(i)) ?: continue
+                merged.addPath(sub)
+            }
+            return merged
+        }
+
+        private fun resample(xs: FloatArray, ys: FloatArray, h: Float): Pair<FloatArray, FloatArray> {
+            val outX = ArrayList<Float>(xs.size * 2)
+            val outY = ArrayList<Float>(ys.size * 2)
+            outX.add(xs[0])
+            outY.add(ys[0])
+            var carry = 0f
+            for (i in 1 until xs.size) {
+                val ax = xs[i - 1]
+                val ay = ys[i - 1]
+                val bx = xs[i]
+                val by = ys[i]
+                val len = hypot((bx - ax).toDouble(), (by - ay).toDouble()).toFloat()
+                if (len <= 1e-6f) continue
+                var pos = h - carry
+                while (pos <= len) {
+                    val k = pos / len
+                    outX.add(ax + (bx - ax) * k)
+                    outY.add(ay + (by - ay) * k)
+                    pos += h
+                }
+                carry = len - (pos - h)
+            }
+            return FloatArray(outX.size) { outX[it] } to FloatArray(outY.size) { outY[it] }
+        }
+    }
 }
 
-/** 画小人：头圆 + 身体椭圆 */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFigure(
-    baseX: Float,
-    baseY: Float,
-    translateX: Float,
-    translateY: Float,
-    alpha: Float,
-    headR: Float,
-    bodyRx: Float,
-    bodyRy: Float,
-    bodyColor: Color,
-    scale: Float,
-) {
-    val cx = (baseX + translateX) * scale
-    val cy = (baseY + translateY) * scale
-    drawCircle(
-        color = FigureHair.copy(alpha = alpha),
-        radius = headR * scale,
-        center = Offset(cx, cy),
-    )
-    drawOval(
-        color = bodyColor.copy(alpha = alpha * 0.95f),
-        topLeft = Offset(cx - bodyRx * scale, cy + (6f - bodyRy) * scale),
-        size = Size(bodyRx * 2 * scale, bodyRy * 2 * scale),
-    )
+private fun prog(t: Float, t0: Float, dur: Float): Float = ((t - t0) / dur).coerceIn(0f, 1f)
+private fun smooth(e0: Float, e1: Float, x: Float): Float {
+    val t = ((x - e0) / (e1 - e0)).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
 }
+private fun easeOut(t: Float): Float = 1f - (1f - t).pow(3)
+private fun easeInOut(t: Float): Float =
+    if (t < 0.5f) 4f * t * t * t else 1f - (-2f * t + 2f).pow(3) / 2f
