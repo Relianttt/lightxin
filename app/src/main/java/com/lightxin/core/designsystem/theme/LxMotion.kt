@@ -136,8 +136,11 @@ fun animatedPressColor(
     pressed: Color,
 ): State<Color> {
     val isPressed by interactionSource.collectIsPressedAsState()
+    // Color.Transparent 是透明黑(0x00000000)，直接插值会在中段闪脏灰；改用同 RGB 的 0-alpha 色。
+    val safeRest = if (rest == Color.Transparent) pressed.copy(alpha = 0f) else rest
+    val safePressed = if (pressed == Color.Transparent) rest.copy(alpha = 0f) else pressed
     return animateColorAsState(
-        targetValue = if (isPressed) pressed else rest,
+        targetValue = if (isPressed) safePressed else safeRest,
         animationSpec = LxMotion.ColorSpring,
         label = "lxPressColor",
     )

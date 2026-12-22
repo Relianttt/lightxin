@@ -52,7 +52,7 @@ fun LxMenuRow(
     hintHighlight: Boolean = false,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val bg by animatedPressColor(interactionSource, Color.Transparent, LxCream)
+    val bg by animatedPressColor(interactionSource, LxCream.copy(alpha = 0f), LxCream)
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed) LxMotion.PressedScaleCard else 1f,

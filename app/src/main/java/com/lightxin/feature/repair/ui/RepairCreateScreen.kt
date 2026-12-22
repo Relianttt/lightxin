@@ -5,8 +5,15 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,10 +27,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
@@ -40,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -59,16 +69,18 @@ import com.lightxin.core.designsystem.component.LxNavBar
 import com.lightxin.core.designsystem.component.LxOptionSheet
 import com.lightxin.core.designsystem.component.LxPageHeader
 import com.lightxin.core.designsystem.component.LxPrimaryButton
+import com.lightxin.core.designsystem.component.LxSelectRow
 import com.lightxin.core.designsystem.component.LxSkeletonList
-import com.lightxin.core.designsystem.component.LxTextAction
 import com.lightxin.core.designsystem.component.LxTextArea
 import com.lightxin.core.designsystem.component.lxHeaderCollapsed
-import com.lightxin.core.designsystem.theme.LxAccent
 import com.lightxin.core.designsystem.theme.LxCanvas
 import com.lightxin.core.designsystem.theme.LxDanger
+import com.lightxin.core.designsystem.theme.LxMotion
+import com.lightxin.core.designsystem.theme.LxRadiusControl
 import com.lightxin.core.designsystem.theme.LxText
 import com.lightxin.core.designsystem.theme.LxTextMuted
 import com.lightxin.core.designsystem.theme.LxTint
+import com.lightxin.core.designsystem.theme.lxPressable
 import com.lightxin.feature.repair.domain.RepairNode
 import kotlinx.coroutines.launch
 import java.io.File
@@ -87,6 +99,7 @@ fun RepairCreateScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var addressPicker by remember { mutableStateOf<AddressPicker?>(null) }
+    var showTypeChildSheet by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val collapsed = listState.lxHeaderCollapsed()
 
@@ -202,22 +215,29 @@ fun RepairCreateScreen(
                 }
 
                 item {
+                    val selectedChildName = remember(uiState.typeChildren, uiState.bxlx) {
+                        uiState.typeChildren.firstOrNull { it.value == uiState.bxlx }?.name.orEmpty()
+                    }
                     LxField(
                         label = "报修类型",
                         required = true,
                         error = uiState.errors["bxlx"],
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             LxChoiceGroup(
                                 options = uiState.typeRoots.map { it.name to it.value },
                                 selectedValue = uiState.typeRoot,
                                 onSelect = viewModel::selectTypeRoot,
                             )
-                            if (uiState.typeChildren.isNotEmpty()) {
-                                LxChoiceGroup(
-                                    options = uiState.typeChildren.map { it.name to it.value },
-                                    selectedValue = uiState.bxlx,
-                                    onSelect = viewModel::selectType,
+                            AnimatedVisibility(
+                                visible = uiState.typeChildren.isNotEmpty(),
+                                enter = expandVertically(tween(LxMotion.StateMs)) + fadeIn(tween(LxMotion.StateMs)),
+                                exit = shrinkVertically(tween(LxMotion.CollapseMs)) + fadeOut(tween(LxMotion.QuickFadeMs)),
+                            ) {
+                                LxSelectRow(
+                                    value = selectedChildName,
+                                    placeholder = "选择具体项目",
+                                    onClick = { showTypeChildSheet = true },
                                 )
                             }
                         }
@@ -259,7 +279,8 @@ fun RepairCreateScreen(
                 }
 
                 item {
-                    LxField(label = "现场图片") {
+                    val tileShape = RoundedCornerShape(LxRadiusControl)
+                    LxField(label = "现场图片（${uiState.images.size}/3）") {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -268,7 +289,7 @@ fun RepairCreateScreen(
                                 Box(
                                     modifier = Modifier
                                         .size(76.dp)
-                                        .clip(RoundedCornerShape(9.dp))
+                                        .clip(tileShape)
                                         .background(LxTint),
                                 ) {
                                     AsyncImage(
@@ -277,68 +298,74 @@ fun RepairCreateScreen(
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier.fillMaxSize(),
                                     )
-                                    Icon(
-                                        imageVector = Icons.Outlined.Close,
-                                        contentDescription = "移除",
-                                        tint = LxText,
+                                    Box(
                                         modifier = Modifier
                                             .align(Alignment.TopEnd)
-                                            .padding(5.dp)
-                                            .size(16.dp)
-                                            .clickable { viewModel.removeImage(file) },
-                                    )
+                                            .padding(4.dp)
+                                            .size(20.dp)
+                                            .clip(CircleShape)
+                                            .background(Color.Black.copy(alpha = 0.55f))
+                                            .clickable(
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = null,
+                                            ) { viewModel.removeImage(file) },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Close,
+                                            contentDescription = "移除",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(12.dp),
+                                        )
+                                    }
                                 }
                             }
                             if (uiState.images.size < 3) {
                                 Box(
                                     modifier = Modifier
                                         .size(76.dp)
-                                        .clip(RoundedCornerShape(9.dp))
+                                        .clip(tileShape)
                                         .background(LxTint)
-                                        .clickable {
+                                        .lxPressable(shape = tileShape, onClick = {
+                                            val dir = File(context.cacheDir, "images").apply { mkdirs() }
+                                            val file = File(dir, "repair_${System.currentTimeMillis()}.jpg")
+                                            pendingCameraFile = file
+                                            pendingCameraUri = FileProvider.getUriForFile(
+                                                context,
+                                                "${context.packageName}.fileprovider",
+                                                file,
+                                            )
+                                            runCatching { cameraPermission.launch(Manifest.permission.CAMERA) }.onFailure {
+                                                scope.launch { snackbarHostState.showSnackbar("没有可用的相机应用，请从相册选择") }
+                                            }
+                                        }),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.PhotoCamera,
+                                        contentDescription = "拍照",
+                                        tint = LxTextMuted,
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(76.dp)
+                                        .clip(tileShape)
+                                        .background(LxTint)
+                                        .lxPressable(shape = tileShape, onClick = {
                                             albumLauncher.launch(
                                                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
                                             )
-                                        },
+                                        }),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.Add,
-                                        contentDescription = "添加图片",
+                                        contentDescription = "从相册选择",
                                         tint = LxTextMuted,
                                     )
                                 }
                             }
-                        }
-                        Row(
-                            modifier = Modifier.padding(top = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = "最多 3 张，点方块从相册选择",
-                                fontSize = 11.sp,
-                                color = LxTextMuted,
-                            )
-                            LxTextAction(
-                                text = "拍照",
-                                onClick = {
-                                    if (uiState.images.size < 3) {
-                                        val dir = File(context.cacheDir, "images").apply { mkdirs() }
-                                        val file = File(dir, "repair_${System.currentTimeMillis()}.jpg")
-                                        pendingCameraFile = file
-                                        pendingCameraUri = FileProvider.getUriForFile(
-                                            context,
-                                            "${context.packageName}.fileprovider",
-                                            file,
-                                        )
-                                        runCatching { cameraPermission.launch(Manifest.permission.CAMERA) }.onFailure {
-                                            scope.launch { snackbarHostState.showSnackbar("没有可用的相机应用，请从相册选择") }
-                                        }
-                                    }
-                                },
-                                enabled = uiState.images.size < 3,
-                                color = LxAccent,
-                            )
                         }
                     }
                 }
@@ -371,6 +398,16 @@ fun RepairCreateScreen(
                 else viewModel.selectRoom(value)
             },
             onDismiss = { addressPicker = null },
+        )
+    }
+
+    if (showTypeChildSheet && uiState.typeChildren.isNotEmpty()) {
+        LxOptionSheet(
+            title = "选择具体项目",
+            options = uiState.typeChildren.map { it.name to it.value },
+            selectedValue = uiState.bxlx,
+            onSelect = { _, value -> viewModel.selectType(value) },
+            onDismiss = { showTypeChildSheet = false },
         )
     }
 }

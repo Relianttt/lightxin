@@ -88,10 +88,10 @@ fun LxOutlinedButton(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
-        containerColor = Color.Transparent,
+        containerColor = LxCream.copy(alpha = 0f),
         pressedContainerColor = LxCream,
         contentColor = LxInk,
-        disabledContainerColor = Color.Transparent,
+        disabledContainerColor = LxCream.copy(alpha = 0f),
         disabledContentColor = LxInkMuted.copy(alpha = 0.6f),
         borderColor = LxSandDeep,
         disabledBorderColor = LxSandDeep.copy(alpha = 0.5f),
@@ -109,7 +109,7 @@ fun LxTextButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val bg by animateColorAsState(
-        targetValue = if (isPressed) LxTerraSoft else Color.Transparent,
+        targetValue = if (isPressed) LxTerraSoft else LxTerraSoft.copy(alpha = 0f),
         animationSpec = LxMotion.ColorSpring,
         label = "lxTextButtonBg",
     )

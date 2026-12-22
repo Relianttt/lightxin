@@ -81,14 +81,19 @@ fun ExamScreen(
                 }
                 else -> {
                     item("hero") { ExamHero(state.scores) }
-                    item("section") {
-                        LxSectionLabel("成绩记录 · ${state.scores.size}", Modifier.padding(start = 24.dp, end = 24.dp, top = 26.dp, bottom = 4.dp))
-                    }
                     if (state.scores.isEmpty()) {
                         item("empty") {
-                            Text("该学期暂无成绩记录", fontSize = 13.sp, color = LxTextMuted, modifier = Modifier.padding(24.dp))
+                            Text(
+                                "该学期暂无成绩记录",
+                                fontSize = 13.sp,
+                                color = LxTextMuted,
+                                modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp),
+                            )
                         }
                     } else {
+                        item("section") {
+                            LxSectionLabel("成绩记录 · ${state.scores.size}", Modifier.padding(start = 24.dp, end = 24.dp, top = 26.dp, bottom = 4.dp))
+                        }
                         item("scores_group") {
                             LxGroupCard(
                                 modifier = Modifier
