@@ -26,8 +26,8 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import com.lightxin.core.designsystem.component.LxSnackbarHost
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -144,7 +144,7 @@ fun RepairCreateScreen(
         modifier = modifier,
         containerColor = LxCanvas,
         topBar = { LxNavBar(onBack = onBack, title = "新建报修", collapsed = collapsed) },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { LxSnackbarHost(snackbarHostState) },
     ) { padding ->
         when {
             uiState.isLoading -> LxSkeletonList(count = 5, modifier = Modifier.padding(padding))

@@ -15,6 +15,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
@@ -161,11 +163,14 @@ class FifSessionManager @Inject constructor(
         currentCoroutineContext().ensureActive()
         accountSession.requireCurrent(account.lease)
 
-        // Step 2: 用 token 访问 FIF 首页建立 Cookie
-        establishSession(fifToken)
-
-        // Step 3: 用户映射
-        val userInfo = fetchUserMapping(fifToken)
+        // Step 2 & Step 3: establishSession 与 fetchUserMapping 并行执行（后者走 Basic token，不依赖 SESSION Cookie）
+        val userInfo = coroutineScope {
+            val sessionJob = async { establishSession(fifToken) }
+            val mappingJob = async { fetchUserMapping(fifToken) }
+            val info = mappingJob.await()
+            sessionJob.await()
+            info
+        }
         val memberUserId = extractMemberUserIdFromFifToken(fifToken)
 
         // 持久化

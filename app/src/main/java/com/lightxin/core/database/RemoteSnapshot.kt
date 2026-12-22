@@ -20,4 +20,7 @@ interface RemoteSnapshotDao {
 
     @Upsert
     suspend fun put(entity: RemoteSnapshotEntity)
+
+    @Query("DELETE FROM remote_snapshot WHERE userCode = :user AND snapshotKey = :key")
+    suspend fun delete(user: String, key: String)
 }

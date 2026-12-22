@@ -32,10 +32,10 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.dp
 import com.lightxin.core.designsystem.theme.LxCard
 import com.lightxin.core.designsystem.theme.LxCardBorder
+import com.lightxin.core.designsystem.theme.LxDanger
 import com.lightxin.core.designsystem.theme.LxInk
 import com.lightxin.core.designsystem.theme.LxInkMuted
 import com.lightxin.core.designsystem.theme.LxMotion
-import com.lightxin.core.designsystem.theme.LxRose
 import com.lightxin.core.designsystem.theme.LxTerra
 import kotlinx.coroutines.launch
 
@@ -139,7 +139,7 @@ fun LxDialog(
                             }
                             DialogAction(
                                 text = confirmText,
-                                color = if (confirmTone == LxDialogConfirmTone.Destructive) LxRose else LxTerra,
+                                color = if (confirmTone == LxDialogConfirmTone.Destructive) LxDanger else LxTerra,
                                 onClick = { animateOutThen(onConfirm) },
                             )
                         }

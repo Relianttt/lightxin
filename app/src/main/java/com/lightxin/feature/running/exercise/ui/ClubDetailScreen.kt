@@ -16,12 +16,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -32,6 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,21 +46,27 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.lightxin.core.designsystem.component.LxButton
 import com.lightxin.core.designsystem.component.LxCard
 import com.lightxin.core.designsystem.component.LxError
 import com.lightxin.core.designsystem.component.LxLoading
-import com.lightxin.core.designsystem.component.LxTopBar
-import com.lightxin.core.designsystem.theme.LxCardBorder
-import com.lightxin.core.designsystem.theme.LxInkFaint
-import com.lightxin.core.designsystem.theme.LxInkMuted
-import com.lightxin.core.designsystem.theme.LxInkSoft
+import com.lightxin.core.designsystem.component.LxNavBar
+import com.lightxin.core.designsystem.component.LxPageHeader
+import com.lightxin.core.designsystem.component.LxPrimaryButton
+import com.lightxin.core.designsystem.component.lxHeaderCollapsed
+import com.lightxin.core.designsystem.theme.LxAccent
+import com.lightxin.core.designsystem.theme.LxCanvas
+import com.lightxin.core.designsystem.theme.LxDanger
+import com.lightxin.core.designsystem.theme.LxHairline
 import com.lightxin.core.designsystem.theme.LxMotion
-import com.lightxin.core.designsystem.theme.LxRose
 import com.lightxin.core.designsystem.theme.LxSage
 import com.lightxin.core.designsystem.theme.LxSand
-import com.lightxin.core.designsystem.theme.LxTerra
+import com.lightxin.core.designsystem.theme.LxText
+import com.lightxin.core.designsystem.theme.LxTextFaint
+import com.lightxin.core.designsystem.theme.LxTextMuted
+import com.lightxin.core.designsystem.theme.LxTextSecondary
+import com.lightxin.core.designsystem.theme.LxTint
 import com.lightxin.feature.running.exercise.domain.ClubCheckRecord
 import com.lightxin.feature.running.exercise.domain.ClubTask
 
@@ -66,13 +75,30 @@ fun ClubDetailScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onStartCheck: (autoId: String, memberId: String) -> Unit = { _, _ -> },
+    shouldRefresh: Boolean = false,
+    onRefreshConsumed: () -> Unit = {},
     viewModel: ClubDetailViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(shouldRefresh) {
+        if (shouldRefresh) {
+            viewModel.load()
+            onRefreshConsumed()
+        }
+    }
+
     Scaffold(
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = { LxTopBar(title = "俱乐部详情", onBack = onBack) },
+        containerColor = LxCanvas,
+        topBar = {
+            LxNavBar(
+                onBack = onBack,
+                title = "俱乐部详情",
+                collapsed = listState.lxHeaderCollapsed(),
+            )
+        },
     ) { padding ->
         when {
             uiState.isLoading -> LxLoading(modifier = Modifier.padding(padding))
@@ -82,10 +108,17 @@ fun ClubDetailScreen(
                 modifier = Modifier.padding(padding),
             )
             else -> LazyColumn(
-                modifier = Modifier.padding(padding),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+                state = listState,
+                modifier = Modifier.padding(padding).fillMaxSize(),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                item(key = "header") {
+                    LxPageHeader(
+                        title = "俱乐部详情",
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                    )
+                }
                 items(uiState.tasks, key = { it.autoId }) { task ->
                     TaskCard(task = task, onStartCheck = onStartCheck)
                 }
@@ -101,6 +134,9 @@ private fun TaskCard(
 ) {
     var expanded by remember { mutableStateOf(task.canCheck) }
     val chevronRotation by animateFloatAsState(if (expanded) 180f else 0f, label = "chevron")
+    val pendingSignOut = remember(task.checkRecords) {
+        task.checkRecords.firstOrNull { it.endDate.isBlank() }
+    }
     LxCard {
         Column(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
             Row(
@@ -115,13 +151,13 @@ private fun TaskCard(
                     text = task.name,
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = LxText,
                 )
                 StatusBadge(active = task.canCheck)
                 Icon(
                     imageVector = Icons.Filled.KeyboardArrowDown,
                     contentDescription = if (expanded) "收起" else "展开",
-                    tint = LxInkFaint,
+                    tint = LxTextFaint,
                     modifier = Modifier.size(20.dp).rotate(chevronRotation),
                 )
             }
@@ -133,9 +169,13 @@ private fun TaskCard(
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Spacer(modifier = Modifier.height(16.dp))
                     DurationBar(completed = task.completedMinutes, required = task.requiredMinutes)
+                    if (pendingSignOut != null) {
+                        Spacer(modifier = Modifier.height(14.dp))
+                        PendingSignOutBanner(startDate = pendingSignOut.startDate)
+                    }
                     if (task.checkRecords.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(16.dp))
-                        HorizontalDivider(color = LxCardBorder)
+                        HorizontalDivider(thickness = 0.5.dp, color = LxHairline)
                         task.checkRecords.forEach { record ->
                             Spacer(modifier = Modifier.height(14.dp))
                             CheckRecordRow(record)
@@ -143,8 +183,8 @@ private fun TaskCard(
                     }
                     if (task.canCheck) {
                         Spacer(modifier = Modifier.height(20.dp))
-                        LxButton(
-                            text = "开始锻炼",
+                        LxPrimaryButton(
+                            text = if (pendingSignOut != null) "出示签退二维码" else "出示打卡二维码（签到 / 签退）",
                             onClick = { onStartCheck(task.autoId, task.memberId) },
                         )
                     }
@@ -155,9 +195,43 @@ private fun TaskCard(
 }
 
 @Composable
+private fun PendingSignOutBanner(startDate: String) {
+    val timeLabel = remember(startDate) {
+        Regex("""(\d{2}:\d{2})""").find(startDate)?.groupValues?.get(1)
+    }
+    val message = if (timeLabel != null) {
+        "今日 $timeLabel 已签到，离开时请再次出示二维码完成签退"
+    } else {
+        "当前有进行中的签到，离开时请再次出示二维码完成签退"
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(LxTint)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(LxAccent),
+        )
+        Text(
+            text = message,
+            fontSize = 12.5.sp,
+            lineHeight = 18.sp,
+            color = LxTextSecondary,
+        )
+    }
+}
+
+@Composable
 private fun StatusBadge(active: Boolean) {
-    val color = if (active) LxTerra else LxInkMuted
-    val bg = if (active) LxTerra.copy(alpha = 0.12f) else LxSand
+    val color = if (active) LxAccent else LxTextMuted
+    val bg = if (active) LxAccent.copy(alpha = 0.12f) else LxSand
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
@@ -181,11 +255,11 @@ private fun DurationBar(completed: Int, required: Int) {
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text("记录时长", style = MaterialTheme.typography.bodySmall, color = LxInkMuted)
+            Text("记录时长", style = MaterialTheme.typography.bodySmall, color = LxTextMuted)
             Text(
                 text = "$completed / $required 分钟",
                 style = MaterialTheme.typography.labelMedium,
-                color = LxInkSoft,
+                color = LxTextSecondary,
             )
         }
         Spacer(modifier = Modifier.height(8.dp))
@@ -201,7 +275,7 @@ private fun DurationBar(completed: Int, required: Int) {
                     .fillMaxWidth(fraction)
                     .height(4.dp)
                     .clip(CircleShape)
-                    .background(LxTerra),
+                    .background(LxAccent),
             )
         }
     }
@@ -209,6 +283,7 @@ private fun DurationBar(completed: Int, required: Int) {
 
 @Composable
 private fun CheckRecordRow(record: ClubCheckRecord) {
+    val endLabel = record.endDate.ifBlank { "进行中" }
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -216,30 +291,41 @@ private fun CheckRecordRow(record: ClubCheckRecord) {
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                "${record.startDate} - ${record.endDate}",
+                "${record.startDate} - $endLabel",
                 style = MaterialTheme.typography.bodySmall,
-                color = LxInkSoft,
+                color = LxTextSecondary,
             )
             Text(
-                "${record.venueName} · ${record.duration}",
+                listOf(record.venueName, record.duration).filter { it.isNotBlank() }.joinToString(" · "),
                 style = MaterialTheme.typography.labelSmall,
-                color = LxInkMuted,
+                color = LxTextMuted,
             )
         }
         Row(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val isPending = record.endDate.isBlank()
             Box(
                 modifier = Modifier
                     .size(6.dp)
                     .clip(CircleShape)
-                    .background(if (record.isNormal) LxSage else LxRose),
+                    .background(
+                        when {
+                            isPending -> LxAccent
+                            record.isNormal -> LxSage
+                            else -> LxDanger
+                        },
+                    ),
             )
             Text(
-                text = if (record.isNormal) "正常" else "异常",
+                text = when {
+                    isPending -> "进行中"
+                    record.isNormal -> "正常"
+                    else -> "异常"
+                },
                 style = MaterialTheme.typography.labelSmall,
-                color = LxInkMuted,
+                color = LxTextMuted,
             )
         }
     }

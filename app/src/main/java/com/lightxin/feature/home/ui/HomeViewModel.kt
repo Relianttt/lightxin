@@ -54,6 +54,7 @@ data class HomeUiState(
     val subtitle: String = "",
     val dashboardData: HomeDashboardData = HomeDashboardData(),
     val isLoading: Boolean = true,
+    val isRunningLoading: Boolean = true,
     val isRefreshing: Boolean = false,
     val errors: Map<String, String> = emptyMap(),
     /** 登录态降级提示；null 表示不提示（断网、超时、服务端异常都不构成证据）。 */
@@ -91,15 +92,17 @@ class HomeViewModel @Inject constructor(
             _uiState.update { it.copy(userName = tokenManager.getUserName().orEmpty()) }
         }
         // 立即应用 bootstrap 已有的 snapshot（若有）
-        homeBootstrap.snapshot.value?.let { applyBootstrap(it) }
+        val existingBootstrap = homeBootstrap.snapshot.value
+        existingBootstrap?.let { applyBootstrap(it) }
         // 持续订阅后续 snapshot 变化（超时后到达的数据）
         viewModelScope.launch {
             homeBootstrap.snapshot.filterNotNull().collect { applyBootstrap(it) }
         }
-        // 自行加载 bootstrap 不覆盖的 running / labor
-        viewModelScope.launch { loadExtras() }
-        // AI课堂会话体检：官方 App 登录后 FIF 服务端映射会被顶掉，本地 Cookie 却看不出来
-        viewModelScope.launch { checkAiClassSession() }
+        // 仅在 bootstrap 尚未启动时兜底自行拉取 extras 与 AI 课堂体检；否则由 HomeBootstrap.load() 抢跑并发完成
+        if (existingBootstrap == null) {
+            viewModelScope.launch { loadExtras() }
+            viewModelScope.launch { checkAiClassSession() }
+        }
         viewModelScope.launch {
             aiClassMemory.snapshots.collect { cached ->
                 if (cached.failures.isNotEmpty()) applySessionAlert(SessionAlert.AiClassBlocked)
@@ -196,6 +199,20 @@ class HomeViewModel @Inject constructor(
     }
 
     private fun applyBootstrap(snapshot: HomeBootstrapSnapshot) {
+        if (snapshot.laborAuthExpired) {
+            applySessionAlert(SessionAlert.LoginExpired)
+        }
+        snapshot.aiClassCheck?.let { check ->
+            val alert = when (check) {
+                AiClassSessionCheck.Blocked -> SessionAlert.AiClassBlocked
+                AiClassSessionCheck.LoginExpired -> SessionAlert.LoginExpired
+                AiClassSessionCheck.Healthy,
+                AiClassSessionCheck.Skipped,
+                AiClassSessionCheck.Inconclusive,
+                -> null
+            }
+            applySessionAlert(alert)
+        }
         _uiState.update { current ->
             val previous = current.dashboardData
             val merged = previous.copy(
@@ -206,47 +223,83 @@ class HomeViewModel @Inject constructor(
                 tomorrowKnown = if (snapshot.scheduleLoaded) snapshot.tomorrowKnown else previous.tomorrowKnown,
                 scheduleSyncedAt = if (snapshot.scheduleLoaded) snapshot.scheduleSyncedAt else previous.scheduleSyncedAt,
                 nextCheckin = if (snapshot.checkinLoaded) snapshot.nextUnsignedCheckin else previous.nextCheckin,
+                runningProgress = snapshot.runningProgress ?: previous.runningProgress,
+                laborHours = snapshot.laborHours ?: previous.laborHours,
+                holidayTask = if (snapshot.holidayLoaded) snapshot.holidayTask else previous.holidayTask,
             )
             val errors = current.errors.toMutableMap().apply {
                 if (snapshot.scheduleLoaded) snapshot.scheduleError?.let { put("schedule", it) } ?: remove("schedule")
                 if (snapshot.checkinLoaded) snapshot.checkinError?.let { put("checkin", it) } ?: remove("checkin")
+                if (snapshot.runningLoaded) snapshot.runningError?.let { put("running", it) } ?: remove("running")
+                if (snapshot.laborLoaded) snapshot.laborError?.let { put("labor", it) } ?: remove("labor")
+                if (snapshot.holidayLoaded) snapshot.holidayError?.let { put("holiday", it) } ?: remove("holiday")
             }
-            current.copy(userName = snapshot.userName.ifBlank { current.userName }, dashboardData = merged,
-                subtitle = buildSubtitle(merged), isLoading = !snapshot.scheduleLoaded, errors = errors)
+            val runningStillLoading = !snapshot.runningLoaded && merged.runningProgress == null
+            current.copy(
+                userName = snapshot.userName.ifBlank { current.userName },
+                dashboardData = merged,
+                subtitle = buildSubtitle(merged),
+                isLoading = !snapshot.scheduleLoaded,
+                isRunningLoading = runningStillLoading,
+                errors = errors,
+            )
         }
         courseNotificationScheduler.checkNow(_uiState.value.dashboardData.todayCourses)
     }
 
+    /** 三路独立 launch，谁先返回谁先更新 _uiState，消除木桶等待。 */
     private suspend fun loadExtras() = coroutineScope {
-        val runningDeferred = async { loadRunning() }
-        val laborDeferred = async { loadLabor() }
-        val holidayDeferred = async { loadHoliday() }
-        val (running, runningError) = runningDeferred.await()
-        val (labor, laborError) = laborDeferred.await()
-        val (holiday, holidayError) = holidayDeferred.await()
-
-        _uiState.update { current ->
-            val merged = current.dashboardData.copy(
-                runningProgress = running,
-                laborHours = labor,
-                holidayTask = holiday,
-            )
-            val errors = current.errors.toMutableMap().apply {
-                runningError?.let { put("running", it) } ?: remove("running")
-                laborError?.let { put("labor", it) } ?: remove("labor")
-                holidayError?.let { put("holiday", it) } ?: remove("holiday")
+        launch {
+            val (running, runningError) = loadRunning()
+            _uiState.update { current ->
+                val merged = current.dashboardData.copy(
+                    runningProgress = running ?: current.dashboardData.runningProgress,
+                )
+                val errors = current.errors.toMutableMap().apply {
+                    runningError?.let { put("running", it) } ?: remove("running")
+                }
+                current.copy(
+                    dashboardData = merged,
+                    isRunningLoading = false,
+                    errors = errors,
+                )
             }
-            current.copy(
-                dashboardData = merged,
-                subtitle = buildSubtitle(merged),
-                errors = errors,
-            )
+        }
+        launch {
+            val (labor, laborError) = loadLabor()
+            _uiState.update { current ->
+                val merged = current.dashboardData.copy(
+                    laborHours = labor ?: current.dashboardData.laborHours,
+                )
+                val errors = current.errors.toMutableMap().apply {
+                    laborError?.let { put("labor", it) } ?: remove("labor")
+                }
+                current.copy(
+                    dashboardData = merged,
+                    errors = errors,
+                )
+            }
+        }
+        launch {
+            val (holiday, holidayError) = loadHoliday()
+            _uiState.update { current ->
+                val merged = current.dashboardData.copy(
+                    holidayTask = if (holidayError == null) holiday else current.dashboardData.holidayTask,
+                )
+                val errors = current.errors.toMutableMap().apply {
+                    holidayError?.let { put("holiday", it) } ?: remove("holiday")
+                }
+                current.copy(
+                    dashboardData = merged,
+                    subtitle = buildSubtitle(merged),
+                    errors = errors,
+                )
+            }
         }
     }
 
     private suspend fun loadAll() = coroutineScope {
         launch { homeBootstrap.refresh() }
-        launch { loadExtras() }
     }
 
     /** 场景优先：命中则用场景文案；否则走文案库 */

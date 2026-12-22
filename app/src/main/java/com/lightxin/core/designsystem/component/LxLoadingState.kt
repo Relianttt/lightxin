@@ -73,33 +73,13 @@ fun LxLoading(modifier: Modifier = Modifier) {
 fun LxEmpty(
     message: String,
     modifier: Modifier = Modifier,
-    icon: ImageVector = Icons.Outlined.Inbox,
+    @Suppress("UNUSED_PARAMETER") icon: ImageVector = Icons.Outlined.Inbox,
 ) {
-    val enterShiftPx = with(LocalDensity.current) { LxMotion.EnterShiftDp.roundToPx() }
-    AnimatedVisibility(
-        visible = true,
-        enter = fadeIn(tween(LxMotion.StateMs, easing = LxMotion.EaseEnter)) +
-            slideInVertically(tween(LxMotion.StateMs, easing = LxMotion.EaseEnter)) { enterShiftPx },
+    Box(
         modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center,
     ) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(48.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = message,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        LxEmptyState(title = message, body = "")
     }
 }
 
@@ -108,28 +88,21 @@ fun LxError(
     message: String,
     onRetry: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
-    icon: ImageVector = Icons.Outlined.ErrorOutline,
+    @Suppress("UNUSED_PARAMETER") icon: ImageVector = Icons.Outlined.ErrorOutline,
 ) {
-    Column(
+    Box(
         modifier = modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+        contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            modifier = Modifier.size(48.dp),
-            tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f),
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.error,
-        )
         if (onRetry != null) {
-            Spacer(modifier = Modifier.height(16.dp))
-            LxOutlinedButton(text = "重试", onClick = onRetry)
+            LxErrorState(message = message, onRetry = onRetry)
+        } else {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = LxInkMuted,
+                modifier = Modifier.padding(horizontal = 24.dp),
+            )
         }
     }
 }
@@ -166,7 +139,7 @@ fun LxEmptyHint(
 @Composable
 fun LxInlineErrorCard(
     message: String,
-    onRetry: () -> Unit,
+    onRetry: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     LxCard(onClick = onRetry, modifier = modifier) {
@@ -190,13 +163,15 @@ fun LxInlineErrorCard(
                     .weight(1f)
                     .padding(horizontal = 14.dp, vertical = 12.dp),
             )
-            Text(
-                text = "重试",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = LxInkSoft,
-                modifier = Modifier.padding(end = 16.dp),
-            )
+            if (onRetry != null) {
+                Text(
+                    text = "重试",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = LxInkSoft,
+                    modifier = Modifier.padding(end = 16.dp),
+                )
+            }
         }
     }
 }

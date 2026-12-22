@@ -52,6 +52,49 @@ class AiClassMemoryStore @Inject constructor(
 
     fun snapshot(): AiClassMemorySnapshot = mutable.value.takeIf { it.generation == session.capture().generation } ?: AiClassMemorySnapshot()
 
+    /** 冷启动从本地 SnapshotStore 预填课程列表；不设置 coursesAt，以便后台仍静默刷新。 */
+    fun seedCourses(account: AccountContext, courses: AiCourseSnapshot) {
+        synchronized(lock) {
+            if (!session.isCurrent(account.lease)) return
+            session.publish(account.lease) {
+                val current = snapshot().copy(generation = account.lease.generation)
+                if (current.courses == null) {
+                    mutable.value = current.copy(courses = courses)
+                }
+            }
+        }
+    }
+
+    /** 补充课表异步返回后合并写回内存快照。 */
+    suspend fun updateMergedCourses(courses: AiCourseSnapshot) {
+        val current = owner()
+        synchronized(lock) {
+            if (owner !== current) return
+            session.requireCurrent(current.account.lease)
+            session.publish(current.account.lease) {
+                mutable.value = mutable.value.copy(
+                    courses = courses,
+                    coursesAt = System.currentTimeMillis(),
+                )
+            }
+        }
+    }
+
+    /** 记录异步补充请求暴露出的确定性 FIF 映射失效（如 401/403）。 */
+    suspend fun recordFailure(operation: FifOperation, error: Throwable) {
+        val mapping = error.definitiveFifFailure() ?: return
+        val current = owner()
+        synchronized(lock) {
+            if (owner !== current) return
+            session.requireCurrent(current.account.lease)
+            session.publish(current.account.lease) {
+                val failures = mutable.value.failures.toMutableMap()
+                failures[operation] = mapping.fifMappingFailure(operation)!!
+                mutable.value = mutable.value.copy(failures = failures)
+            }
+        }
+    }
+
     fun markBlocked(lease: AccountLease) = synchronized(lock) {
         session.publish(lease) {
             val cached = snapshot().copy(generation = lease.generation)

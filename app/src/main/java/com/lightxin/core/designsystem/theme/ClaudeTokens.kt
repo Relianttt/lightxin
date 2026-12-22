@@ -70,6 +70,7 @@ val LxDangerOnSurface: Color @Composable @ReadOnlyComposable get() = if (isDark)
 val LxDangerFill: Color = Color(0xFFB53333)
 
 val LxRadiusSm = 8.dp
+val LxRadiusControl = 10.dp
 val LxRadiusMd = 12.dp
 val LxRadiusLg = 16.dp
 val LxRadiusSheet = 24.dp

@@ -3,6 +3,7 @@ package com.lightxin.core.designsystem.component
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -152,7 +153,12 @@ fun LxConfirmSheet(
                 .fillMaxWidth()
                 .height(44.dp)
                 .clip(RoundedCornerShape(LxRadiusSm))
-                .clickable(role = Role.Button, onClick = onDismiss),
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    role = Role.Button,
+                    onClick = onDismiss,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Text(text = "取消", fontSize = 13.sp, color = LxTextMuted)
@@ -381,7 +387,12 @@ private fun EndpointCard(
                 },
                 shape = shape,
             )
-            .clickable(role = Role.Tab, onClick = onClick)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Tab,
+                onClick = onClick,
+            )
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Text(text = label, fontSize = 12.sp, color = if (active) LxAccentText else LxTextMuted)
@@ -471,7 +482,11 @@ private fun MonthCalendar(
                                     .then(
                                         if (date == today && !endpoint) Modifier.border(0.5.dp, LxTextFaint, CircleShape) else Modifier,
                                     )
-                                    .clickable(role = Role.Button) { onPick(date) },
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        role = Role.Button,
+                                    ) { onPick(date) },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
@@ -506,7 +521,11 @@ private fun TimeControls(time: LocalTime, onChange: (LocalTime) -> Unit) {
                     .height(36.dp)
                     .clip(RoundedCornerShape(LxRadiusSm))
                     .background(if (selected) LxText else LxTint)
-                    .clickable(role = Role.Button) { onChange(quick) },
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        role = Role.Button,
+                    ) { onChange(quick) },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -563,7 +582,12 @@ private fun StepButton(icon: ImageVector, description: String, onClick: () -> Un
         modifier = Modifier
             .size(40.dp)
             .clip(CircleShape)
-            .clickable(role = Role.Button, onClick = onClick),
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Icon(imageVector = icon, contentDescription = description, tint = LxTextSecondary, modifier = Modifier.size(18.dp))
@@ -591,7 +615,12 @@ private fun SheetIconButton(
         modifier = Modifier
             .size(40.dp)
             .clip(RoundedCornerShape(10.dp))
-            .clickable(role = Role.Button, onClick = onClick),
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Icon(imageVector = icon, contentDescription = description, tint = LxTextMuted, modifier = Modifier.size(20.dp))

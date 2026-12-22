@@ -19,8 +19,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import com.lightxin.core.designsystem.component.LxSnackbarHost
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -81,7 +81,7 @@ fun AiHomeworkDetailScreen(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
         topBar = { LxTopBar(title = "作业详情", onBack = onBack) },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { LxSnackbarHost(snackbarHostState) },
     ) { padding ->
         when {
             mappingFailure != null -> FifMappingErrorPage(

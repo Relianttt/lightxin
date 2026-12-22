@@ -7,19 +7,16 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.BatterySaver
@@ -31,9 +28,7 @@ import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material.icons.outlined.WorkHistory
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -47,21 +42,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.lightxin.core.designsystem.component.LxCard
-import com.lightxin.core.designsystem.component.LxMenuDivider
+import com.lightxin.core.designsystem.component.LxGroupCard
+import com.lightxin.core.designsystem.component.LxGroupDivider
 import com.lightxin.core.designsystem.component.LxMenuRow
-import com.lightxin.core.designsystem.component.LxTopBar
-import com.lightxin.core.designsystem.theme.LxCream
-import com.lightxin.core.designsystem.theme.LxInk
-import com.lightxin.core.designsystem.theme.LxInkGhost
-import com.lightxin.core.designsystem.theme.LxInkSoft
-import com.lightxin.core.designsystem.theme.LxSand
+import com.lightxin.core.designsystem.component.LxNavBar
+import com.lightxin.core.designsystem.component.LxPageHeader
+import com.lightxin.core.designsystem.component.LxSwitch
+import com.lightxin.core.designsystem.component.lxHeaderCollapsed
+import com.lightxin.core.designsystem.theme.LxCanvas
+import com.lightxin.core.designsystem.theme.LxDanger
+import com.lightxin.core.designsystem.theme.LxText
+import com.lightxin.core.designsystem.theme.LxTextFaint
+import com.lightxin.core.designsystem.theme.LxTextMuted
+import com.lightxin.core.designsystem.theme.LxTextSecondary
 
 @Composable
 fun MoreFeaturesScreen(
@@ -81,6 +79,7 @@ fun MoreFeaturesScreen(
     }
     var permissionRefreshTick by remember { mutableIntStateOf(0) }
     val lifecycleOwner = LocalLifecycleOwner.current
+    val listState = rememberLazyListState()
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -97,42 +96,60 @@ fun MoreFeaturesScreen(
 
     Scaffold(
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = { LxTopBar(title = "更多功能", onBack = onBack) },
+        containerColor = LxCanvas,
+        topBar = {
+            LxNavBar(
+                onBack = onBack,
+                title = "更多功能",
+                collapsed = listState.lxHeaderCollapsed(),
+            )
+        },
     ) { padding ->
-        Column(modifier = Modifier.padding(padding).padding(horizontal = 20.dp, vertical = 16.dp)) {
-            LxCard {
-                Column {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.padding(padding).fillMaxSize(),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            item(key = "header") {
+                LxPageHeader(
+                    title = "更多功能",
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                )
+            }
+
+            item(key = "services") {
+                LxGroupCard {
                     MoreMenuRow(
                         icon = Icons.Outlined.WorkHistory,
                         title = "劳动教育",
                         onClick = onNavigateLabor,
                     )
-                    MoreMenuDivider()
+                    LxGroupDivider(startIndent = 48.dp)
                     MoreMenuRow(
                         icon = Icons.Outlined.Grading,
                         title = "考试成绩",
                         onClick = onNavigateExam,
                     )
-                    MoreMenuDivider()
+                    LxGroupDivider(startIndent = 48.dp)
                     MoreMenuRow(
                         icon = Icons.Outlined.EmojiEvents,
                         title = "素质学分",
                         onClick = onNavigateCredit,
                     )
-                    MoreMenuDivider()
+                    LxGroupDivider(startIndent = 48.dp)
                     MoreMenuRow(
                         icon = Icons.Outlined.EventNote,
                         title = "请假",
                         onClick = onNavigateLeave,
                     )
-                    MoreMenuDivider()
+                    LxGroupDivider(startIndent = 48.dp)
                     MoreMenuRow(
                         icon = Icons.Outlined.HomeRepairService,
                         title = "报修",
                         onClick = onNavigateRepair,
                     )
-                    MoreMenuDivider()
+                    LxGroupDivider(startIndent = 48.dp)
                     MoreMenuRow(
                         icon = Icons.Outlined.WaterDrop,
                         title = "趣智校园",
@@ -141,10 +158,8 @@ fun MoreFeaturesScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
-
-            LxCard {
-                Column {
+            item(key = "notifications") {
+                LxGroupCard {
                     LiveNotificationRow(
                         enabled = liveNotificationEnabled,
                         onCheckedChange = { enabled ->
@@ -153,7 +168,7 @@ fun MoreFeaturesScreen(
                         },
                     )
                     if (liveNotificationEnabled) {
-                        MoreMenuDivider()
+                        LxGroupDivider(startIndent = 48.dp)
                         MoreMenuRow(
                             icon = Icons.Outlined.Alarm,
                             title = "精确闹钟权限",
@@ -162,15 +177,15 @@ fun MoreFeaturesScreen(
                             } else {
                                 "无需授权"
                             },
-                            trailingColor = if (exactAlarmGranted) LxInkGhost else MaterialTheme.colorScheme.error,
+                            trailingColor = if (exactAlarmGranted) LxTextFaint else LxDanger,
                             onClick = { context.openExactAlarmSettings() },
                         )
-                        MoreMenuDivider()
+                        LxGroupDivider(startIndent = 48.dp)
                         MoreMenuRow(
                             icon = Icons.Outlined.BatterySaver,
                             title = "电池优化白名单",
                             trailing = if (batteryOptimizationIgnored) "已加入" else "未加入",
-                            trailingColor = if (batteryOptimizationIgnored) LxInkGhost else MaterialTheme.colorScheme.error,
+                            trailingColor = if (batteryOptimizationIgnored) LxTextFaint else LxDanger,
                             onClick = { context.openBatteryOptimizationSettings(batteryOptimizationIgnored) },
                         )
                     }
@@ -196,24 +211,24 @@ private fun LiveNotificationRow(
         Icon(
             imageVector = Icons.Outlined.NotificationsActive,
             contentDescription = null,
-            tint = LxInkSoft,
+            tint = LxTextSecondary,
             modifier = Modifier.size(22.dp),
         )
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = "实况通知",
                 fontSize = 15.sp,
-                color = LxInk,
+                color = LxText,
             )
             Text(
                 text = "为保障实况通知正常发送，请授予精确闹钟权限和电池优化白名单，该功能不会增加耗电量",
                 modifier = Modifier.padding(top = 4.dp),
                 fontSize = 12.sp,
                 lineHeight = 16.sp,
-                color = LxInkSoft,
+                color = LxTextMuted,
             )
         }
-        Switch(
+        LxSwitch(
             checked = enabled,
             onCheckedChange = { checked ->
                 haptic.performHapticFeedback(
@@ -235,7 +250,7 @@ private fun MoreMenuRow(
     title: String,
     onClick: () -> Unit,
     trailing: String? = null,
-    trailingColor: Color = LxInkGhost,
+    trailingColor: Color = LxTextFaint,
 ) {
     LxMenuRow(
         icon = icon,
@@ -244,11 +259,6 @@ private fun MoreMenuRow(
         hintColor = trailingColor,
         onClick = onClick,
     )
-}
-
-@Composable
-private fun MoreMenuDivider() {
-    LxMenuDivider()
 }
 
 private const val MORE_PREFS_NAME = "app_prefs"

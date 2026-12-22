@@ -30,8 +30,9 @@ import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import com.lightxin.core.designsystem.component.LxErrorState
+import com.lightxin.core.designsystem.component.LxSnackbarHost
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -182,7 +183,7 @@ fun LeaveCreateScreen(
                 )
             }
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { LxSnackbarHost(snackbarHostState) },
         bottomBar = {
             if (!uiState.isLoading && uiState.loadError == null) {
                 LxBottomBar {
@@ -197,12 +198,11 @@ fun LeaveCreateScreen(
     ) { padding ->
         when {
             uiState.isLoading -> LxSkeletonList(count = 5, modifier = Modifier.padding(padding))
-            uiState.loadError != null -> Column(
-                modifier = Modifier.padding(padding).fillMaxSize().padding(24.dp),
-                verticalArrangement = Arrangement.Center,
+            uiState.loadError != null -> Box(
+                modifier = Modifier.padding(padding).fillMaxSize(),
+                contentAlignment = Alignment.Center,
             ) {
-                Text(text = uiState.loadError.orEmpty(), fontSize = 13.sp, color = LxDanger)
-                LxTextAction(text = "重新加载", onClick = viewModel::load, modifier = Modifier.padding(top = 8.dp))
+                LxErrorState(message = uiState.loadError.orEmpty(), onRetry = viewModel::load)
             }
             else -> LazyColumn(
                 state = listState,

@@ -22,8 +22,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.InsertDriveFile
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import com.lightxin.core.designsystem.component.LxSnackbarHost
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -106,7 +106,7 @@ fun LeaveDetailScreen(
         modifier = modifier,
         containerColor = LxCanvas,
         topBar = { LxNavBar(onBack = onBack, title = title, collapsed = collapsed) },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { LxSnackbarHost(snackbarHostState) },
     ) { padding ->
         when {
             uiState.isLoading -> LxSkeletonList(count = 5, modifier = Modifier.padding(padding))

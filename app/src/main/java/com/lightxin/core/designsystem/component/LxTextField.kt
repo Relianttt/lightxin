@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -33,6 +34,7 @@ import com.lightxin.core.designsystem.theme.LxCream
 import com.lightxin.core.designsystem.theme.LxInk
 import com.lightxin.core.designsystem.theme.LxInkFaint
 import com.lightxin.core.designsystem.theme.LxInkMuted
+import com.lightxin.core.designsystem.theme.LxRadiusControl
 import com.lightxin.core.designsystem.theme.LxSandDeep
 import com.lightxin.core.designsystem.theme.LxTerra
 
@@ -90,12 +92,13 @@ fun LxTextField(
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
             decorationBox = { innerTextField ->
+                val shape = RoundedCornerShape(LxRadiusControl)
                 val containerModifier = Modifier
                     .fillMaxWidth()
-                    .then(if (singleLine) Modifier.height(56.dp) else Modifier.heightIn(min = 56.dp))
-                    .clip(MaterialTheme.shapes.small)
+                    .then(if (singleLine) Modifier.height(50.dp) else Modifier.heightIn(min = 50.dp))
+                    .clip(shape)
                     .background(containerColor)
-                    .border(width = 1.dp, color = borderColor, shape = MaterialTheme.shapes.small)
+                    .border(width = 1.dp, color = borderColor, shape = shape)
                 Row(
                     modifier = containerModifier
                         .padding(

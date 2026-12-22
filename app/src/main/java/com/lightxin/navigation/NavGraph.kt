@@ -395,13 +395,20 @@ fun LightXinNavHost(
                 onBackToHome = { navController.popBackStack(Routes.HOME, inclusive = false) },
             )
         }
-        composable(Routes.RUNNING_CLUB_DETAIL) {
+        composable(Routes.RUNNING_CLUB_DETAIL) { backStackEntry ->
+            val shouldRefresh by backStackEntry.savedStateHandle
+                .getStateFlow("club_need_refresh", false)
+                .collectAsState()
             ClubDetailScreen(
                 onBack = { navController.popBackStack() },
                 onStartCheck = { autoId, memberId ->
                     navController.navigate(Routes.runningExerciseCheck(autoId, memberId)) {
                         launchSingleTop = true
                     }
+                },
+                shouldRefresh = shouldRefresh,
+                onRefreshConsumed = {
+                    backStackEntry.savedStateHandle["club_need_refresh"] = false
                 },
             )
         }
@@ -414,6 +421,9 @@ fun LightXinNavHost(
         ) {
             ExerciseCheckScreen(
                 onBack = { navController.popBackStack() },
+                onCheckSuccess = {
+                    navController.previousBackStackEntry?.savedStateHandle?.set("club_need_refresh", true)
+                },
             )
         }
 

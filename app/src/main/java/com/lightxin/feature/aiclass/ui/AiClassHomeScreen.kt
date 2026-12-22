@@ -14,25 +14,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Class
-import androidx.compose.material.icons.automirrored.filled.Login
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -48,22 +44,35 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.lightxin.core.designsystem.component.LxButton
-import com.lightxin.core.designsystem.component.LxCard
-import com.lightxin.core.designsystem.component.LxError
 import com.lightxin.core.designsystem.component.FifMappingErrorPage
-import com.lightxin.core.designsystem.component.LxFloatingActionButton
-import com.lightxin.core.designsystem.component.LxProgressIndicator
-import com.lightxin.core.designsystem.component.LxTextField
-import com.lightxin.core.designsystem.component.LxTopBar
+import com.lightxin.core.designsystem.component.LxBottomSheet
+import com.lightxin.core.designsystem.component.LxCard
+import com.lightxin.core.designsystem.component.LxErrorState
+import com.lightxin.core.designsystem.component.LxFloatingAction
+import com.lightxin.core.designsystem.component.LxGroupCard
+import com.lightxin.core.designsystem.component.LxGroupDivider
+import com.lightxin.core.designsystem.component.LxInput
+import com.lightxin.core.designsystem.component.LxNavBar
+import com.lightxin.core.designsystem.component.LxPageHeader
+import com.lightxin.core.designsystem.component.LxPrimaryButton
+import com.lightxin.core.designsystem.component.LxSectionLabel
+import com.lightxin.core.designsystem.component.LxSkeletonBlock
+import com.lightxin.core.designsystem.component.LxSnackbarHost
+import com.lightxin.core.designsystem.component.lxHeaderCollapsed
+import com.lightxin.core.designsystem.theme.LxAccent
+import com.lightxin.core.designsystem.theme.LxCanvas
 import com.lightxin.core.designsystem.theme.LxSage
 import com.lightxin.core.designsystem.theme.LxSageSoft
+import com.lightxin.core.designsystem.theme.LxText
+import com.lightxin.core.designsystem.theme.LxTextFaint
+import com.lightxin.core.designsystem.theme.LxTextMuted
+import com.lightxin.core.designsystem.theme.lxPressable
 import com.lightxin.feature.aiclass.domain.AiCourse
 import com.lightxin.feature.aiclass.domain.displayName
 import com.lightxin.feature.aiclass.domain.studentCountText
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AiClassHomeScreen(
     onBack: () -> Unit,
@@ -80,6 +89,7 @@ fun AiClassHomeScreen(
     val error = uiState.error
     val signResult = uiState.signResult
     val snackbarHostState = remember { SnackbarHostState() }
+    val listState = rememberLazyListState()
     var showSignResultSheet by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(signResult) {
@@ -88,20 +98,22 @@ fun AiClassHomeScreen(
 
     Scaffold(
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = { LxTopBar(title = "AI 课堂", onBack = onBack) },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        containerColor = LxCanvas,
+        topBar = {
+            LxNavBar(
+                onBack = onBack,
+                title = "AI 课堂",
+                collapsed = listState.lxHeaderCollapsed(),
+            )
+        },
+        snackbarHost = { LxSnackbarHost(snackbarHostState) },
         floatingActionButton = {
-            if (!uiState.isLoading && error == null && mappingFailure == null) {
-                LxFloatingActionButton(
+            if (mappingFailure == null) {
+                LxFloatingAction(
+                    text = "扫码",
+                    icon = Icons.Default.CameraAlt,
                     onClick = onOpenScan,
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.CameraAlt,
-                        contentDescription = "扫码签到",
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                    )
-                }
+                )
             }
         },
     ) { padding ->
@@ -113,35 +125,24 @@ fun AiClassHomeScreen(
                 onRelogin = onRelogin,
                 modifier = Modifier.padding(padding),
             )
-            uiState.isLoading || uiState.isSsoInProgress -> {
+
+            error != null && uiState.courses.isEmpty() && !uiState.isLoading && !uiState.isCoursesRefreshing -> {
                 Box(
                     modifier = Modifier
                         .padding(padding)
                         .fillMaxSize(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        LxProgressIndicator()
-                        if (uiState.isSsoInProgress) {
-                            Spacer(modifier = Modifier.height(12.dp))
-                            Text(
-                                text = "正在连接 AI课堂...",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
+                    LxErrorState(
+                        message = error,
+                        onRetry = viewModel::retry,
+                    )
                 }
             }
 
-            error != null -> LxError(
-                message = error,
-                onRetry = viewModel::retry,
-                modifier = Modifier.padding(padding),
-            )
-
             else -> AiClassContent(
                 uiState = uiState,
+                listState = listState,
                 onSubmitSignCode = viewModel::submitSignCode,
                 onOpenCourseDetail = onOpenCourseDetail,
                 onOpenWorkingDetail = onOpenWorkingDetail,
@@ -151,14 +152,11 @@ fun AiClassHomeScreen(
     }
 
     if (showSignResultSheet && signResult != null && mappingFailure == null) {
-        ModalBottomSheet(
-            onDismissRequest = {
+        LxBottomSheet(
+            onDismiss = {
                 showSignResultSheet = false
                 viewModel.consumeSignResult()
             },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = MaterialTheme.colorScheme.surface,
-            shape = MaterialTheme.shapes.medium,
         ) {
             SignResultSheet(
                 message = signResult,
@@ -179,7 +177,7 @@ private fun SignResultSheet(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 28.dp),
+            .padding(top = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
@@ -198,17 +196,18 @@ private fun SignResultSheet(
         Spacer(modifier = Modifier.height(16.dp))
         Text(
             text = "签到结果",
-            style = MaterialTheme.typography.titleLarge,
+            fontSize = 18.sp,
             fontWeight = FontWeight.SemiBold,
+            color = LxText,
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = message,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 14.sp,
+            color = LxTextMuted,
         )
         Spacer(modifier = Modifier.height(24.dp))
-        LxButton(
+        LxPrimaryButton(
             text = "知道了",
             onClick = onConfirm,
             modifier = Modifier.fillMaxWidth(),
@@ -219,28 +218,35 @@ private fun SignResultSheet(
 @Composable
 private fun AiClassContent(
     uiState: AiClassUiState,
+    listState: androidx.compose.foundation.lazy.LazyListState,
     onSubmitSignCode: (String) -> Unit,
     onOpenCourseDetail: (String) -> Unit,
     onOpenWorkingDetail: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val statusText = when {
+        uiState.isWorkingLoading -> "正在更新课堂状态…"
+        uiState.workingError != null -> "课堂状态更新失败：${uiState.workingError}"
+        uiState.isCoursesRefreshing -> "正在更新课程…"
+        uiState.coursesRefreshError != null -> "课程更新失败，保留上次内容"
+        uiState.workingKnown && uiState.workingRecord == null -> "当前没有进行中的课堂"
+        else -> null
+    }
+
     LazyColumn(
+        state = listState,
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item(key = "refresh_status") {
-            val status = when {
-                uiState.isWorkingLoading -> "正在更新课堂状态…"
-                uiState.workingError != null -> "课堂状态更新失败：${uiState.workingError}"
-                uiState.isCoursesRefreshing -> "正在更新课程…"
-                uiState.coursesRefreshError != null -> "课程更新失败，保留上次内容"
-                uiState.workingKnown && uiState.workingRecord == null -> "当前没有进行中的课堂"
-                else -> ""
-            }
-            if (status.isNotEmpty()) Text(status, style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        item(key = "header") {
+            LxPageHeader(
+                title = "AI 课堂",
+                subtitle = statusText,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+            )
         }
+
         // 当前课堂状态
         uiState.workingRecord?.let { record ->
             item(key = "working") {
@@ -257,24 +263,52 @@ private fun AiClassContent(
             )
         }
 
-        // 课程列表标题
-        if (uiState.courses.isNotEmpty()) {
-            item(key = "courses_title") {
-                Text(
-                    text = "我的课程",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
-                )
+        // 课程列表区：无本地缓存且加载中时显示 3 行骨架，不阻塞页面与扫码按钮
+        when {
+            uiState.courses.isNotEmpty() -> {
+                item(key = "courses_title") {
+                    LxSectionLabel(
+                        text = "我的课程",
+                        modifier = Modifier.padding(start = 4.dp, top = 8.dp),
+                    )
+                }
+                item(key = "courses_group") {
+                    LxGroupCard {
+                        uiState.courses.forEachIndexed { index, course ->
+                            if (index > 0) LxGroupDivider(startIndent = 16.dp)
+                            CourseRow(
+                                course = course,
+                                onClick = { onOpenCourseDetail(course.stableId) },
+                            )
+                        }
+                    }
+                }
             }
-        }
 
-        // 课程列表
-        items(uiState.courses, key = { it.stableId }) { course ->
-            CourseCard(
-                course = course,
-                onClick = { onOpenCourseDetail(course.stableId) },
-            )
+            uiState.isLoading || uiState.isCoursesRefreshing -> {
+                item(key = "courses_title_loading") {
+                    LxSectionLabel(
+                        text = "我的课程",
+                        modifier = Modifier.padding(start = 4.dp, top = 8.dp),
+                    )
+                }
+                item(key = "courses_skeleton") {
+                    LxGroupCard {
+                        repeat(3) { index ->
+                            if (index > 0) LxGroupDivider(startIndent = 16.dp)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                            ) {
+                                LxSkeletonBlock(height = 15.dp, widthFraction = 0.58f)
+                                Spacer(Modifier.height(8.dp))
+                                LxSkeletonBlock(height = 11.dp, widthFraction = 0.36f)
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -290,7 +324,7 @@ private fun WorkingClassCard(
                 Icon(
                     imageVector = Icons.Default.Class,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = LxAccent,
                     modifier = Modifier.size(20.dp),
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -298,7 +332,7 @@ private fun WorkingClassCard(
                     text = "正在上课",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = LxAccent,
                 )
             }
             Spacer(modifier = Modifier.height(10.dp))
@@ -306,12 +340,13 @@ private fun WorkingClassCard(
                 text = record.courseName,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
+                color = LxText,
             )
             if (record.courseItemName.isNotBlank()) {
                 Text(
                     text = record.courseItemName,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = LxTextMuted,
                 )
             }
         }
@@ -332,7 +367,7 @@ private fun SignInCard(
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.Login,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = LxAccent,
                     modifier = Modifier.size(20.dp),
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -340,30 +375,31 @@ private fun SignInCard(
                     text = "数字码签到",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
+                    color = LxText,
                 )
             }
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            LxTextField(
+            LxInput(
                 value = signCode,
                 onValueChange = { if (it.length <= 6) signCode = it },
-                label = "输入6位签到码",
+                placeholder = "输入 6 位签到码",
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Number,
                     imeAction = ImeAction.Done,
                 ),
                 keyboardActions = KeyboardActions(
                     onDone = {
-                        if (signCode.length == 6 && !isSigningIn) onSubmit(signCode)
+                        if (signCode.length == 6 && !isSigningIn && hasWorkingClass) onSubmit(signCode)
                     },
                 ),
             )
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            LxButton(
-                text = if (isSigningIn) "签到中..." else "签到",
+            LxPrimaryButton(
+                text = if (isSigningIn) "签到中…" else "签到",
                 onClick = { onSubmit(signCode) },
                 enabled = signCode.length == 6 && !isSigningIn && hasWorkingClass,
             )
@@ -372,8 +408,8 @@ private fun SignInCard(
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = "当前没有正在进行的课堂",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 12.sp,
+                    color = LxTextMuted,
                 )
             }
         }
@@ -381,37 +417,39 @@ private fun SignInCard(
 }
 
 @Composable
-private fun CourseCard(
+private fun CourseRow(
     course: AiCourse,
     onClick: () -> Unit,
 ) {
-    LxCard(onClick = onClick) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = course.displayName(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "${course.teacherName} · ${course.studentCountText()}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = "查看课程详情",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .lxPressable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = course.displayName(),
+                fontSize = 15.sp,
+                lineHeight = 21.sp,
+                fontWeight = FontWeight.Medium,
+                color = LxText,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "${course.teacherName} · ${course.studentCountText()}",
+                fontSize = 12.5.sp,
+                color = LxTextMuted,
             )
         }
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = "查看课程详情",
+            tint = LxTextFaint,
+            modifier = Modifier.size(18.dp),
+        )
     }
 }

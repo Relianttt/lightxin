@@ -42,6 +42,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.lightxin.core.designsystem.component.LxBottomSheet
 import com.lightxin.core.designsystem.component.LxDateBlock
 import com.lightxin.core.designsystem.component.LxErrorState
+import com.lightxin.core.designsystem.component.LxGroupCard
+import com.lightxin.core.designsystem.component.LxGroupDivider
 import com.lightxin.core.designsystem.component.LxLoadMoreFooter
 import com.lightxin.core.designsystem.component.LxMetaRow
 import com.lightxin.core.designsystem.component.LxMonthHeader
@@ -248,25 +250,29 @@ private fun LaborContent(
             )
         }
 
-        grouped.forEach { (month, records) ->
+        grouped.entries.forEachIndexed { groupIndex, (month, records) ->
             if (month != null) {
                 item(key = "month-$month") { LxMonthHeader(month) }
             }
-            items(records, key = { it.key }) { record ->
-                ActivityRow(
-                    record = record,
-                    onClick = { onActivityClick(record) },
+            item(key = "group-${month?.toString() ?: "other"}-$groupIndex") {
+                LxGroupCard(
                     modifier = Modifier
+                        .padding(horizontal = 20.dp, vertical = 6.dp)
                         .animateItem(
                             fadeInSpec = LxMotion.enter(),
                             placementSpec = LxMotion.placement(),
                             fadeOutSpec = LxMotion.exit(),
                         )
-                        .lxStaggerEnter(
-                            index = (indexByKey[record.key] ?: 0) + 1,
-                            play = playStagger,
-                        ),
-                )
+                        .lxStaggerEnter(index = groupIndex + 1, play = playStagger),
+                ) {
+                    records.forEachIndexed { itemIndex, record ->
+                        if (itemIndex > 0) LxGroupDivider(startIndent = 68.dp)
+                        ActivityRow(
+                            record = record,
+                            onClick = { onActivityClick(record) },
+                        )
+                    }
+                }
             }
         }
 
@@ -338,7 +344,7 @@ private fun ActivityRow(
         modifier = modifier
             .fillMaxWidth()
             .lxPressable(onClick = onClick)
-            .padding(horizontal = 24.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.Top,
     ) {
         LxDateBlock(parsed)

@@ -67,7 +67,7 @@ import com.lightxin.core.designsystem.component.rememberLxPullToRefreshState
 import com.lightxin.core.designsystem.component.LxCard
 import com.lightxin.core.designsystem.component.LxEmptyHint
 import com.lightxin.core.designsystem.component.LxErrorHint
-import com.lightxin.core.designsystem.component.LxShimmerCard
+import com.lightxin.core.designsystem.component.LxSkeletonBlock
 import com.lightxin.core.designsystem.theme.LxCategoryColors
 import com.lightxin.core.designsystem.theme.LxInk
 import com.lightxin.core.designsystem.theme.LxInkMuted
@@ -197,7 +197,17 @@ fun HomeDashboard(
                     modifier = Modifier.padding(horizontal = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    repeat(2) { LxShimmerCard() }
+                    repeat(2) {
+                        LxCard {
+                            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
+                                LxSkeletonBlock(height = 14.dp, widthFraction = 0.35f)
+                                Spacer(Modifier.height(14.dp))
+                                LxSkeletonBlock(height = 16.dp, widthFraction = 0.72f)
+                                Spacer(Modifier.height(8.dp))
+                                LxSkeletonBlock(height = 12.dp, widthFraction = 0.48f)
+                            }
+                        }
+                    }
                 }
             } else {
                 val data = uiState.dashboardData
@@ -233,6 +243,7 @@ fun HomeDashboard(
                     StaggeredCard(play = playEntrance, index = 2) {
                         RunningCard(
                             dashboard = data.runningProgress,
+                            isLoading = uiState.isRunningLoading,
                             error = errors["running"],
                             onClick = {
                                 navController.navigate(Routes.RUNNING_HOME) { launchSingleTop = true }
@@ -630,7 +641,12 @@ private fun HolidayCard(task: HolidayTask, onClick: () -> Unit) {
 // ═══════════════ 运动进度 ═══════════════
 
 @Composable
-private fun RunningCard(dashboard: RunningDashboard?, error: String?, onClick: () -> Unit) {
+private fun RunningCard(
+    dashboard: RunningDashboard?,
+    isLoading: Boolean,
+    error: String?,
+    onClick: () -> Unit,
+) {
     // badge 承载互补信息（body 说"离完成还差 X"，badge 说"目标 3 km"）
     val targetBadge = "目标 ${DAILY_TARGET_KM.toInt()} km"
     DashboardCard(
@@ -638,71 +654,101 @@ private fun RunningCard(dashboard: RunningDashboard?, error: String?, onClick: (
         badge = targetBadge,
         onClick = onClick,
     ) {
-        when {
-            error != null -> LxErrorHint(error)
-            dashboard == null -> LxEmptyHint("暂无运动数据")
-            else -> {
-                val dailyProgress = (dashboard.todayKm / DAILY_TARGET_KM).coerceIn(0.0, 1.0).toFloat()
-                val remaining = max(DAILY_TARGET_KM - dashboard.todayKm, 0.0)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 54.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            when {
+                dashboard != null -> {
+                    val dailyProgress = (dashboard.todayKm / DAILY_TARGET_KM).coerceIn(0.0, 1.0).toFloat()
+                    val remaining = max(DAILY_TARGET_KM - dashboard.todayKm, 0.0)
 
-                Row(
-                    modifier = Modifier.defaultMinSize(minHeight = 54.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(54.dp)) {
-                        CircularProgressIndicator(
-                            progress = { 1f },
-                            modifier = Modifier.size(54.dp),
-                            strokeWidth = 4.5.dp,
-                            color = LxSand,
-                            trackColor = Color.Transparent,
-                            strokeCap = StrokeCap.Round,
-                        )
-                        CircularProgressIndicator(
-                            progress = { dailyProgress },
-                            modifier = Modifier.size(54.dp),
-                            strokeWidth = 4.5.dp,
-                            color = LxSage,
-                            trackColor = Color.Transparent,
-                            strokeCap = StrokeCap.Round,
-                        )
-                        Text(
-                            text = String.format(Locale.CHINA, "%.0f%%", dailyProgress * 100),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            lineHeight = 13.sp,
-                            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
-                        )
-                    }
-
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .defaultMinSize(minHeight = 54.dp),
-                        verticalArrangement = Arrangement.Center,
+                    Row(
+                        modifier = Modifier.defaultMinSize(minHeight = 54.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        Text(
-                            text = "今日 ${formatKm(dashboard.todayKm)} km",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium,
-                            lineHeight = 19.sp,
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        val subtitle = if (dashboard.todayKm >= DAILY_TARGET_KM) {
-                            "今日目标已达成"
-                        } else {
-                            "离完成还差 ${formatKm(remaining)} km"
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(54.dp)) {
+                            CircularProgressIndicator(
+                                progress = { 1f },
+                                modifier = Modifier.size(54.dp),
+                                strokeWidth = 4.5.dp,
+                                color = LxSand,
+                                trackColor = Color.Transparent,
+                                strokeCap = StrokeCap.Round,
+                            )
+                            CircularProgressIndicator(
+                                progress = { dailyProgress },
+                                modifier = Modifier.size(54.dp),
+                                strokeWidth = 4.5.dp,
+                                color = LxSage,
+                                trackColor = Color.Transparent,
+                                strokeCap = StrokeCap.Round,
+                            )
+                            Text(
+                                text = String.format(Locale.CHINA, "%.0f%%", dailyProgress * 100),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                lineHeight = 13.sp,
+                                style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
+                            )
                         }
-                        Text(
-                            text = subtitle,
-                            fontSize = 12.sp,
-                            color = LxInkMuted,
-                            lineHeight = 16.sp,
-                        )
+
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .defaultMinSize(minHeight = 54.dp),
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Text(
+                                text = "今日 ${formatKm(dashboard.todayKm)} km",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium,
+                                lineHeight = 19.sp,
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            val subtitle = if (dashboard.todayKm >= DAILY_TARGET_KM) {
+                                "今日目标已达成"
+                            } else {
+                                "离完成还差 ${formatKm(remaining)} km"
+                            }
+                            Text(
+                                text = subtitle,
+                                fontSize = 12.sp,
+                                color = LxInkMuted,
+                                lineHeight = 16.sp,
+                            )
+                        }
                     }
                 }
-                // 总进度横条删除 — 每张卡只承载一个核心信息；学期进度移至运动详情页
+                isLoading -> {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 54.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        LxSkeletonBlock(
+                            height = 54.dp,
+                            modifier = Modifier
+                                .size(54.dp)
+                                .clip(CircleShape),
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            LxSkeletonBlock(height = 15.dp, widthFraction = 0.45f)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            LxSkeletonBlock(height = 12.dp, widthFraction = 0.62f)
+                        }
+                    }
+                }
+                error != null -> LxErrorHint(error)
+                else -> LxEmptyHint("暂无运动数据")
             }
         }
     }

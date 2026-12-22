@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.lightxin.core.designsystem.component.LxBottomSheet
 import com.lightxin.core.designsystem.component.LxErrorState
+import com.lightxin.core.designsystem.component.LxGroupCard
+import com.lightxin.core.designsystem.component.LxGroupDivider
 import com.lightxin.core.designsystem.component.LxMetaRow
 import com.lightxin.core.designsystem.component.LxNavBar
 import com.lightxin.core.designsystem.component.LxPageHeader
@@ -196,21 +198,25 @@ private fun CreditContent(
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
                 )
             }
-            else -> items(uiState.records, key = { it.id }) { record ->
-                CreditRow(
-                    record = record,
-                    onClick = { onRecordClick(record) },
+            else -> item(key = "records_group") {
+                LxGroupCard(
                     modifier = Modifier
+                        .padding(horizontal = 20.dp, vertical = 6.dp)
                         .animateItem(
                             fadeInSpec = LxMotion.enter(),
                             placementSpec = LxMotion.placement(),
                             fadeOutSpec = LxMotion.exit(),
                         )
-                        .lxStaggerEnter(
-                            index = (indexByKey[record.id] ?: 0) + 1,
-                            play = playStagger,
-                        ),
-                )
+                        .lxStaggerEnter(index = 1, play = playStagger),
+                ) {
+                    uiState.records.forEachIndexed { index, record ->
+                        if (index > 0) LxGroupDivider(startIndent = 16.dp)
+                        CreditRow(
+                            record = record,
+                            onClick = { onRecordClick(record) },
+                        )
+                    }
+                }
             }
         }
     }
@@ -281,7 +287,7 @@ private fun CreditRow(
         modifier = modifier
             .fillMaxWidth()
             .lxPressable(onClick = onClick)
-            .padding(horizontal = 24.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.Top,
     ) {
         Column(modifier = Modifier.weight(1f)) {

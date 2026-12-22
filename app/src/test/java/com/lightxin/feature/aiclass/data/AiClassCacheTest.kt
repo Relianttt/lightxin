@@ -233,7 +233,9 @@ class AiClassCacheTest {
         val responses = Responses().apply { supplementStatus = 403 }
         val repo = repository(responses)
         memory.courses { Result.success(emptyCourses()) }
-        assertTrue(repo.getCourses(forceRefresh = true).isFailure)
+        // 主课程立即返回不等待补充课表；补充课表的 403 异步写入 memory.failures
+        repo.getCourses(forceRefresh = true)
+        withTimeout(5000) { memory.snapshots.first { it.failures.isNotEmpty() } }
         assertTrue(memory.snapshot().failures.isNotEmpty())
         val vm = withContext(main) { AiClassViewModel(repo, memory).also { viewModels.put("page", it) } }
         assertNotNull(vm.mappingRecovery.value.failure)

@@ -5,8 +5,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import com.lightxin.core.designsystem.component.LxSnackbarHost
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -40,7 +40,7 @@ fun WaterScanScreen(
         modifier = modifier,
         containerColor = LxCanvas,
         topBar = { LxNavBar(onBack = onBack, title = "扫码", collapsed = true) },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { LxSnackbarHost(snackbarHostState) },
     ) { padding ->
         Box(modifier = Modifier.padding(padding).fillMaxSize()) {
             QrCodeScanner(

@@ -3,8 +3,12 @@ package com.lightxin.feature.aiclass.data
 import android.net.Uri
 import android.text.TextUtils
 import android.util.Log
+import com.lightxin.core.auth.TokenManager
+import com.lightxin.core.database.SnapshotKeys
+import com.lightxin.core.database.SnapshotStore
 import com.lightxin.core.network.ApiConstants
 import com.lightxin.core.network.FifOkHttpClient
+import com.lightxin.core.network.FifOperation
 import com.lightxin.core.network.FifRetrofit
 import com.lightxin.core.network.FifSessionManager
 import com.lightxin.core.network.IzuoyeRetrofit
@@ -19,10 +23,13 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
+import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -44,18 +51,98 @@ private const val AICLASS_SUPPLEMENT_REQUEST_TIMEOUT_MS = 6_000L
 private const val AICLASS_TIMETABLE_REQUEST_TIMEOUT_MS = 5_000L
 
 @Singleton
-class AiClassRepository @Inject constructor(
-    private val api: AiClassApi,
-    private val izuoyeApi: IzuoyeApi,
-    private val fifSession: FifSessionManager,
-    private val cookieJar: CookieJar,
-    @FifOkHttpClient private val fifClient: OkHttpClient,
-    private val memory: AiClassMemoryStore,
-) {
+class AiClassRepository {
+    private val api: AiClassApi
+    private val izuoyeApi: IzuoyeApi
+    private val fifSession: FifSessionManager
+    private val cookieJar: CookieJar
+    private val fifClient: OkHttpClient
+    private val memory: AiClassMemoryStore
+    private val snapshotStore: SnapshotStore?
+    private val tokenManager: TokenManager?
+
+    @Inject
+    constructor(
+        api: AiClassApi,
+        izuoyeApi: IzuoyeApi,
+        fifSession: FifSessionManager,
+        cookieJar: CookieJar,
+        @FifOkHttpClient fifClient: OkHttpClient,
+        memory: AiClassMemoryStore,
+        snapshotStore: SnapshotStore,
+        tokenManager: TokenManager,
+    ) {
+        this.api = api
+        this.izuoyeApi = izuoyeApi
+        this.fifSession = fifSession
+        this.cookieJar = cookieJar
+        this.fifClient = fifClient
+        this.memory = memory
+        this.snapshotStore = snapshotStore
+        this.tokenManager = tokenManager
+    }
+
+    internal constructor(
+        api: AiClassApi,
+        izuoyeApi: IzuoyeApi,
+        fifSession: FifSessionManager,
+        cookieJar: CookieJar,
+        fifClient: OkHttpClient,
+        memory: AiClassMemoryStore,
+    ) {
+        this.api = api
+        this.izuoyeApi = izuoyeApi
+        this.fifSession = fifSession
+        this.cookieJar = cookieJar
+        this.fifClient = fifClient
+        this.memory = memory
+        this.snapshotStore = null
+        this.tokenManager = null
+    }
+
+    private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     suspend fun resetFifSession() {
         memory.clear()
         clearJtzyCache()
         fifSession.clear()
+        val store = snapshotStore ?: return
+        val tokens = tokenManager ?: return
+        runCatching {
+            val account = tokens.account()
+            if (account.userCode.isNotBlank()) {
+                store.delete(account, SnapshotKeys.AiClassCourses)
+            }
+        }
+    }
+
+    /** 冷启动从本地 SnapshotStore 恢复课程快照到内存（不阻塞网络刷新）。 */
+    suspend fun loadCachedCourses(): AiCourseSnapshot? {
+        memory.snapshot().courses?.let { return it }
+        val store = snapshotStore ?: return null
+        val tokens = tokenManager ?: return null
+        return runCatching {
+            val account = tokens.account()
+            if (account.userCode.isBlank()) return null
+            val cached = store.read<AiCourseSnapshot>(
+                account = account,
+                key = SnapshotKeys.AiClassCourses,
+                type = AiCourseSnapshot::class.java,
+            )?.value ?: return null
+            memory.seedCourses(account, cached)
+            cached
+        }.getOrNull()
+    }
+
+    private suspend fun persistCoursesSnapshot(snapshot: AiCourseSnapshot) {
+        val store = snapshotStore ?: return
+        val tokens = tokenManager ?: return
+        runCatching {
+            val account = tokens.account()
+            if (account.userCode.isNotBlank()) {
+                store.write(account, SnapshotKeys.AiClassCourses, snapshot)
+            }
+        }
     }
 
     /** 确保 FIF 会话有效，无效则自动 SSO */
@@ -90,68 +177,136 @@ class AiClassRepository @Inject constructor(
     private suspend fun fetchCourses(): Result<AiCourseSnapshot> {
         return try {
             val auth = ensureSession()
+            val cachedTerm = memory.snapshot().courses
+                ?.takeIf { it.termYear.isNotBlank() && it.term.isNotBlank() }
+                ?: loadCachedCourses()?.takeIf { it.termYear.isNotBlank() && it.term.isNotBlank() }
 
-            // 先获取当前学期（selected=1）
-            val termResp = api.getTermList(auth)
-            val currentTerm = termResp.data?.dataList?.find { it.selected == "1" }
-            val termYear = currentTerm?.year ?: return Result.failure(Exception("无法获取当前学期"))
-            val term = currentTerm.num ?: return Result.failure(Exception("无法获取当前学期"))
+            var termYear: String
+            var term: String
+            var primaryCourses: List<AiCourse>
+            var supplementDeferred: kotlinx.coroutines.Deferred<Result<List<AiCourse>>>
 
-            // 查询课程
-            val resp = api.getCourses(termYear, term, auth)
-            val list = resp.data?.dataList.orEmpty()
-            val primaryCourses = list.map { item ->
-                val classId = item.classId.orEmpty()
-                val teachClassId = item.teachClassId.orEmpty().ifBlank { classId }
-                val typeName = item.typeName.orEmpty().ifBlank {
-                    parseTypeName(
-                        listOf(
-                            item.className,
-                            item.classNames,
-                            item.classNameStr,
-                        ).filterNotNull().joinToString(" "),
-                    )
+            if (cachedTerm != null) {
+                // 命中上次成功的 (termYear, term)：跳过 getTermList（省 1 次完整 RTT），直接并发主课程与补充课表
+                termYear = cachedTerm.termYear
+                term = cachedTerm.term
+                supplementDeferred = backgroundScope.async {
+                    fetchSupplementSafely(auth = auth, termYear = termYear, term = term)
                 }
-                AiCourse(
-                    stableId = buildCourseStableId(item),
-                    id = item.id.orEmpty(),
-                    code = item.code.orEmpty(),
-                    classId = classId,
-                    courseId = item.courseId.orEmpty(),
-                    courseRecordId = item.courseRecordId.orEmpty(),
-                    courseName = item.courseName.orEmpty(),
-                    teacherName = item.teacherName.orEmpty(),
-                    studentNum = item.studentNum ?: 0,
-                    teachClassId = teachClassId,
-                    cover = item.cover.orEmpty(),
-                    termYear = item.termYear.orEmpty().ifBlank { termYear },
-                    term = item.term.orEmpty().ifBlank { term },
-                    typeName = typeName,
-                )
+                primaryCourses = fetchPrimaryCourses(termYear, term, auth)
+                if (primaryCourses.isEmpty()) {
+                    // 主课程为空时回退查学期列表，确认是否跨学期
+                    val resolved = resolveCurrentTerm(auth)
+                    if (resolved != null && (resolved.first != termYear || resolved.second != term)) {
+                        supplementDeferred.cancel()
+                        termYear = resolved.first
+                        term = resolved.second
+                        supplementDeferred = backgroundScope.async {
+                            fetchSupplementSafely(auth = auth, termYear = termYear, term = term)
+                        }
+                        primaryCourses = fetchPrimaryCourses(termYear, term, auth)
+                    }
+                }
+            } else {
+                val resolved = resolveCurrentTerm(auth)
+                    ?: return Result.failure(Exception("无法获取当前学期"))
+                termYear = resolved.first
+                term = resolved.second
+                supplementDeferred = backgroundScope.async {
+                    fetchSupplementSafely(auth = auth, termYear = termYear, term = term)
+                }
+                primaryCourses = fetchPrimaryCourses(termYear, term, auth)
             }
 
-            val supplementalCourses = runCatching {
-                loadTimetableSupplementCourses(
-                    auth = auth,
-                    termYear = termYear,
-                    term = term,
-                )
-            }.onFailure { error ->
-                if (error is CancellationException || error.definitiveFifFailure() != null) throw error
-                Log.w(REPOSITORY_LOG_TAG, "loadTimetableSupplementCourses failed: ${error::class.simpleName}")
-            }.getOrDefault(emptyList())
+            val primarySnapshot = AiCourseSnapshot(termYear, term, primaryCourses)
+            persistCoursesSnapshot(primarySnapshot)
 
-            Result.success(AiCourseSnapshot(termYear, term,
-                AiClassCourseMerger.mergeCourses(
+            // 主课程立刻返回上屏；补充课表（最长 5s）完成后异步合并写回内存与本地快照
+            backgroundScope.launch {
+                val supplementResult = supplementDeferred.await()
+                val failure = supplementResult.exceptionOrNull()
+                if (failure != null) {
+                    if (failure.definitiveFifFailure() != null) {
+                        runCatching { memory.recordFailure(FifOperation.COURSES, failure) }
+                    }
+                    return@launch
+                }
+                val supplementalCourses = supplementResult.getOrDefault(emptyList())
+                if (supplementalCourses.isEmpty()) return@launch
+                val merged = AiClassCourseMerger.mergeCourses(
                     primary = primaryCourses,
                     supplemental = supplementalCourses,
                     log = { message -> Log.i(REPOSITORY_LOG_TAG, message) },
-                ),
-            ))
+                )
+                val mergedSnapshot = AiCourseSnapshot(termYear, term, merged)
+                runCatching { memory.updateMergedCourses(mergedSnapshot) }
+                persistCoursesSnapshot(mergedSnapshot)
+            }
+
+            Result.success(primarySnapshot)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Result.failure(Exception(mapError("获取课程列表", e), e))
+        }
+    }
+
+    private suspend fun resolveCurrentTerm(auth: String): Pair<String, String>? {
+        val termResp = api.getTermList(auth)
+        val currentTerm = termResp.data?.dataList?.find { it.selected == "1" }
+        val year = currentTerm?.year ?: return null
+        val num = currentTerm.num ?: return null
+        return year to num
+    }
+
+    private suspend fun fetchPrimaryCourses(termYear: String, term: String, auth: String): List<AiCourse> {
+        val resp = api.getCourses(termYear, term, auth)
+        val list = resp.data?.dataList.orEmpty()
+        return list.map { item ->
+            val classId = item.classId.orEmpty()
+            val teachClassId = item.teachClassId.orEmpty().ifBlank { classId }
+            val typeName = item.typeName.orEmpty().ifBlank {
+                parseTypeName(
+                    listOf(
+                        item.className,
+                        item.classNames,
+                        item.classNameStr,
+                    ).filterNotNull().joinToString(" "),
+                )
+            }
+            AiCourse(
+                stableId = buildCourseStableId(item),
+                id = item.id.orEmpty(),
+                code = item.code.orEmpty(),
+                classId = classId,
+                courseId = item.courseId.orEmpty(),
+                courseRecordId = item.courseRecordId.orEmpty(),
+                courseName = item.courseName.orEmpty(),
+                teacherName = item.teacherName.orEmpty(),
+                studentNum = item.studentNum ?: 0,
+                teachClassId = teachClassId,
+                cover = item.cover.orEmpty(),
+                termYear = item.termYear.orEmpty().ifBlank { termYear },
+                term = item.term.orEmpty().ifBlank { term },
+                typeName = typeName,
+            )
+        }
+    }
+
+    private suspend fun fetchSupplementSafely(
+        auth: String,
+        termYear: String,
+        term: String,
+    ): Result<List<AiCourse>> = try {
+        Result.success(loadTimetableSupplementCourses(auth = auth, termYear = termYear, term = term))
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        if (e.definitiveFifFailure() != null) {
+            Result.failure(e)
+        } else {
+            Log.w(REPOSITORY_LOG_TAG, "loadTimetableSupplementCourses failed: ${e::class.simpleName}")
+            Result.success(emptyList())
         }
     }
 

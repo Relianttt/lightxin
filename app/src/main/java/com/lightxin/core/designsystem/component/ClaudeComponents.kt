@@ -1,6 +1,8 @@
 package com.lightxin.core.designsystem.component
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -10,6 +12,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +29,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -44,6 +48,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowRight
 import androidx.compose.material3.Icon
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -88,6 +94,7 @@ import com.lightxin.core.designsystem.theme.LxHairline
 import com.lightxin.core.designsystem.theme.lxPressable
 import com.lightxin.core.designsystem.theme.LxMotion
 import com.lightxin.core.designsystem.theme.LxOnAccent
+import com.lightxin.core.designsystem.theme.LxRadiusControl
 import com.lightxin.core.designsystem.theme.LxRadiusLg
 import com.lightxin.core.designsystem.theme.LxRadiusMd
 import com.lightxin.core.designsystem.theme.LxRadiusSm
@@ -150,7 +157,7 @@ fun LxNavBar(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .clickable(role = Role.Button, onClick = onBack),
+                        .lxPressable(role = Role.Button, shape = RoundedCornerShape(10.dp), onClick = onBack),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -607,7 +614,13 @@ fun LxPill(
                     else -> LxTint
                 },
             )
-            .clickable(enabled = enabled, role = Role.RadioButton, onClick = onClick),
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                enabled = enabled,
+                role = Role.RadioButton,
+                onClick = onClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -885,13 +898,14 @@ fun LxPrimaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
+    val shape = RoundedCornerShape(LxRadiusControl)
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(50.dp)
-            .clip(RoundedCornerShape(LxRadiusSm))
+            .clip(shape)
             .background(if (enabled) LxAccent else LxAccent.copy(alpha = 0.4f))
-            .lxPressable(enabled = enabled, onClick = onClick, pressedScale = LxMotion.PressedScaleButton, shape = RoundedCornerShape(LxRadiusSm)),
+            .lxPressable(enabled = enabled, onClick = onClick, pressedScale = LxMotion.PressedScaleButton, shape = shape),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -911,14 +925,15 @@ fun LxGhostButton(
     enabled: Boolean = true,
     contentColor: Color = Color.Unspecified,
 ) {
+    val shape = RoundedCornerShape(LxRadiusControl)
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(50.dp)
-            .clip(RoundedCornerShape(LxRadiusSm))
+            .clip(shape)
             .background(LxSurface)
-            .border(0.5.dp, LxHairline, RoundedCornerShape(LxRadiusSm))
-            .lxPressable(enabled = enabled, onClick = onClick, pressedScale = LxMotion.PressedScaleButton, shape = RoundedCornerShape(LxRadiusSm)),
+            .border(0.5.dp, LxHairline, shape)
+            .lxPressable(enabled = enabled, onClick = onClick, pressedScale = LxMotion.PressedScaleButton, shape = shape),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -990,13 +1005,14 @@ fun LxDangerButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
+    val shape = RoundedCornerShape(LxRadiusControl)
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(50.dp)
-            .clip(RoundedCornerShape(LxRadiusSm))
+            .clip(shape)
             .background(if (enabled) LxDangerFill else LxDangerFill.copy(alpha = 0.45f))
-            .lxPressable(enabled = enabled, onClick = onClick, pressedScale = LxMotion.PressedScaleButton, shape = RoundedCornerShape(LxRadiusSm)),
+            .lxPressable(enabled = enabled, onClick = onClick, pressedScale = LxMotion.PressedScaleButton, shape = shape),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -1050,7 +1066,7 @@ fun LxInput(
     visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(LxRadiusSm)
+    val shape = RoundedCornerShape(LxRadiusControl)
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
@@ -1111,7 +1127,7 @@ fun LxSelectRow(
     enabled: Boolean = true,
     trailingIcon: ImageVector = Icons.Outlined.KeyboardArrowDown,
 ) {
-    val shape = RoundedCornerShape(LxRadiusSm)
+    val shape = RoundedCornerShape(LxRadiusControl)
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -1141,11 +1157,14 @@ fun LxSelectRow(
 }
 
 @Composable
-fun LxGroupDivider() {
+fun LxGroupDivider(
+    startIndent: Dp = 16.dp,
+    endIndent: Dp = 16.dp,
+) {
     Box(
         Modifier
             .fillMaxWidth()
-            .padding(start = 15.dp)
+            .padding(start = startIndent, end = endIndent)
             .height(0.5.dp)
             .background(LxHairline),
     )
@@ -1153,7 +1172,7 @@ fun LxGroupDivider() {
 
 @Composable
 fun LxGroupCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(LxRadiusLg)
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -1248,14 +1267,16 @@ fun LxEmptyState(
             color = LxText,
             textAlign = TextAlign.Center,
         )
-        Text(
-            text = body,
-            fontSize = 13.5.sp,
-            lineHeight = 22.sp,
-            color = LxTextMuted,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 8.dp),
-        )
+        if (body.isNotBlank()) {
+            Text(
+                text = body,
+                fontSize = 13.5.sp,
+                lineHeight = 22.sp,
+                color = LxTextMuted,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
         if (actionText != null && onAction != null) {
             LxTextAction(
                 text = actionText,
@@ -1283,7 +1304,7 @@ fun LxErrorState(
             color = LxTextMuted,
             textAlign = TextAlign.Center,
         )
-        LxSecondaryButton(
+        LxGhostButton(
             text = "重试",
             onClick = onRetry,
             modifier = Modifier.padding(top = 16.dp).fillMaxWidth(0.5f),
@@ -1349,10 +1370,128 @@ fun LxLoadMoreFooter(
     val isEnd = error == null && !loading && !hasMore
     Box(
         modifier = Modifier.fillMaxWidth()
-            .then(if (error != null) Modifier.clickable(role = Role.Button, onClick = onRetry) else Modifier)
+            .then(
+                if (error != null) {
+                    Modifier.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        role = Role.Button,
+                        onClick = onRetry,
+                    )
+                } else {
+                    Modifier
+                },
+            )
             .padding(vertical = if (isEnd) 24.dp else 16.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(text, fontSize = if (isEnd) 11.5.sp else 12.sp, color = if (isEnd) LxTextFaint else LxTextMuted)
+    }
+}
+
+/**
+ * L1 轻提示：12dp 圆角、暖深墨底（浅 #232220 / 深 #3D3D3A）+ 暖白字 + 陶土操作文字。
+ */
+@Composable
+fun LxSnackbarHost(
+    hostState: SnackbarHostState,
+    modifier: Modifier = Modifier,
+) {
+    val isDark = isSystemInDarkTheme()
+    val containerColor = if (isDark) Color(0xFF3D3D3A) else Color(0xFF232220)
+    val contentColor = Color(0xFFFAF9F5)
+    SnackbarHost(
+        hostState = hostState,
+        modifier = modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+    ) { data ->
+        val actionLabel = data.visuals.actionLabel
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(LxRadiusMd))
+                .background(containerColor)
+                .padding(horizontal = 16.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = data.visuals.message,
+                fontSize = 13.5.sp,
+                lineHeight = 19.sp,
+                color = contentColor,
+                modifier = Modifier.weight(1f),
+            )
+            if (!actionLabel.isNullOrBlank()) {
+                Text(
+                    text = actionLabel,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = LxAccent,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(LxRadiusSm))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Button,
+                            onClick = { data.performAction() },
+                        )
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 统一开关控件，替代原生 M3 Switch。
+ */
+@Composable
+fun LxSwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val trackColor by animateColorAsState(
+        targetValue = when {
+            !enabled && checked -> LxAccent.copy(alpha = 0.4f)
+            !enabled -> LxTintStrong.copy(alpha = 0.6f)
+            checked -> LxAccent
+            else -> LxTintStrong
+        },
+        animationSpec = LxMotion.ColorSpring,
+        label = "lxSwitchTrack",
+    )
+    val thumbOffset by animateDpAsState(
+        targetValue = if (checked) 20.dp else 2.dp,
+        animationSpec = tween(LxMotion.StateMs, easing = LxMotion.EaseInOut),
+        label = "lxSwitchThumb",
+    )
+    Box(
+        modifier = modifier
+            .size(width = 46.dp, height = 28.dp)
+            .clip(CircleShape)
+            .background(trackColor)
+            .border(
+                width = if (checked) 0.dp else 0.5.dp,
+                color = if (checked) Color.Transparent else LxHairline,
+                shape = CircleShape,
+            )
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                enabled = enabled,
+                role = Role.Switch,
+                onClick = { onCheckedChange(!checked) },
+            ),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(
+            modifier = Modifier
+                .offset(x = thumbOffset)
+                .size(24.dp)
+                .clip(CircleShape)
+                .background(if (enabled) Color.White else Color.White.copy(alpha = 0.8f)),
+        )
     }
 }

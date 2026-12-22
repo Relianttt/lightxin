@@ -40,6 +40,8 @@ import com.lightxin.core.designsystem.component.LxEmptyState
 import com.lightxin.core.designsystem.component.ServiceErrorCard
 import com.lightxin.core.designsystem.component.LxFilterTabs
 import com.lightxin.core.designsystem.component.LxFloatingAction
+import com.lightxin.core.designsystem.component.LxGroupCard
+import com.lightxin.core.designsystem.component.LxGroupDivider
 import com.lightxin.core.designsystem.component.LxMonthHeader
 import com.lightxin.core.designsystem.component.LxNavBar
 import com.lightxin.core.designsystem.component.LxPageHeader
@@ -205,25 +207,30 @@ fun LeaveListScreen(
                             }
                         }
                         else -> {
-                            var lastMonth: YearMonth? = null
-                            uiState.items.forEachIndexed { index, item ->
-                                val month = parseLeaveTime(item.receiveTime)?.let { YearMonth.from(it) }
-                                if (month != null && month != lastMonth) {
+                            val groups = groupLeavesByMonth(uiState.items)
+                            groups.forEachIndexed { groupIndex, (month, groupItems) ->
+                                if (month != null) {
                                     item(key = "month-${month}") { LxMonthHeader(month) }
-                                    lastMonth = month
                                 }
-                                item(key = item.executionId) {
-                                    LeaveRow(
-                                        item = item,
-                                        onClick = { onOpenDetail(item.executionId) },
+                                item(key = "group-${month?.toString() ?: "other"}-$groupIndex") {
+                                    LxGroupCard(
                                         modifier = Modifier
+                                            .padding(horizontal = 20.dp, vertical = 6.dp)
                                             .animateItem(
                                                 fadeInSpec = LxMotion.enter(),
                                                 placementSpec = LxMotion.placement(),
                                                 fadeOutSpec = LxMotion.exit(),
                                             )
-                                            .lxStaggerEnter(index = index, play = playStagger),
-                                    )
+                                            .lxStaggerEnter(index = groupIndex, play = playStagger),
+                                    ) {
+                                        groupItems.forEachIndexed { itemIndex, item ->
+                                            if (itemIndex > 0) LxGroupDivider(startIndent = 68.dp)
+                                            LeaveRow(
+                                                item = item,
+                                                onClick = { onOpenDetail(item.executionId) },
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -244,6 +251,20 @@ fun LeaveListScreen(
     }
 }
 
+private fun groupLeavesByMonth(items: List<LeaveSummary>): List<Pair<YearMonth?, List<LeaveSummary>>> {
+    val result = mutableListOf<Pair<YearMonth?, MutableList<LeaveSummary>>>()
+    items.forEach { item ->
+        val month = parseLeaveTime(item.receiveTime)?.let { YearMonth.from(it) }
+        val last = result.lastOrNull()
+        if (last != null && last.first == month) {
+            last.second.add(item)
+        } else {
+            result.add(month to mutableListOf(item))
+        }
+    }
+    return result
+}
+
 private fun leaveTitle(item: LeaveSummary): String = leaveDisplayTitle(item.flowTitle)
 
 @Composable
@@ -257,7 +278,7 @@ private fun LeaveRow(
         modifier = modifier
             .fillMaxWidth()
             .lxPressable(onClick = onClick)
-            .padding(horizontal = 24.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.Top,
     ) {
         LxDateBlock(parsed)

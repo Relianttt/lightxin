@@ -79,6 +79,9 @@ class AiClassViewModel @Inject constructor(
                 ) }
             }
         }
+        viewModelScope.launch {
+            repository.loadCachedCourses()
+        }
         load()
     }
 

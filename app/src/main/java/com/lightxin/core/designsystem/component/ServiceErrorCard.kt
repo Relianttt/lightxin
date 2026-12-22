@@ -70,18 +70,26 @@ fun ServiceErrorCard(
         }
     }
     if (showDetails) {
-        LxDialog(
-            title = "错误详情",
-            confirmText = "关闭",
-            onConfirm = { showDetails = false },
-            onDismissRequest = { showDetails = false },
-        ) {
+        LxBottomSheet(onDismiss = { showDetails = false }) {
             Text(
-                technicalDetail,
+                text = "错误详情",
+                fontSize = 18.sp,
+                lineHeight = 25.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = LxText,
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = technicalDetail,
                 color = LxTextMuted,
                 fontSize = 13.5.sp,
-                modifier = Modifier.verticalScroll(rememberScrollState()),
+                lineHeight = 20.sp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
             )
+            Spacer(Modifier.height(20.dp))
+            LxGhostButton(text = "关闭", onClick = { showDetails = false })
         }
     }
 }

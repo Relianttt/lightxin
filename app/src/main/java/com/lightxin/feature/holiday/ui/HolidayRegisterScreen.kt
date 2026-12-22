@@ -1,51 +1,34 @@
 package com.lightxin.feature.holiday.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.lightxin.core.designsystem.component.LxCard
+import com.lightxin.core.designsystem.component.LxBottomBar
+import com.lightxin.core.designsystem.component.LxChoiceGroup
 import com.lightxin.core.designsystem.component.LxError
+import com.lightxin.core.designsystem.component.LxField
+import com.lightxin.core.designsystem.component.LxInlineErrorCard
+import com.lightxin.core.designsystem.component.LxInput
 import com.lightxin.core.designsystem.component.LxLoading
-import com.lightxin.core.designsystem.component.LxTopBar
-import com.lightxin.core.designsystem.theme.LxInk
-import com.lightxin.core.designsystem.theme.LxInkMuted
-import com.lightxin.core.designsystem.theme.LxSand
-import com.lightxin.core.designsystem.theme.LxTerra
-import com.lightxin.feature.holiday.domain.StrokeOption
+import com.lightxin.core.designsystem.component.LxNavBar
+import com.lightxin.core.designsystem.component.LxPageHeader
+import com.lightxin.core.designsystem.component.LxPrimaryButton
+import com.lightxin.core.designsystem.component.LxSelectRow
+import com.lightxin.core.designsystem.component.LxTextArea
+import com.lightxin.core.designsystem.theme.LxCanvas
 
 @Composable
 fun HolidayRegisterScreen(
@@ -58,6 +41,8 @@ fun HolidayRegisterScreen(
     val uiState by viewModel.uiState.collectAsState()
     val datePickerState = rememberHolidayDatePickerState()
     val error = uiState.error
+    val scrollState = rememberScrollState()
+    val pageTitle = uiState.holidayName.ifBlank { "节假日登记" }
 
     LaunchedEffect(uiState.submitSuccess) {
         if (uiState.submitSuccess) {
@@ -77,12 +62,24 @@ fun HolidayRegisterScreen(
 
     Scaffold(
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = LxCanvas,
         topBar = {
-            LxTopBar(
-                title = uiState.holidayName.ifBlank { "节假日登记" },
+            LxNavBar(
                 onBack = onBack,
+                title = pageTitle,
+                collapsed = scrollState.value > 72,
             )
+        },
+        bottomBar = {
+            if (!uiState.isLoading && !(error != null && uiState.holidayName.isBlank())) {
+                LxBottomBar {
+                    LxPrimaryButton(
+                        text = if (uiState.isSubmitting) "正在提交…" else "提交登记",
+                        onClick = viewModel::submit,
+                        enabled = !uiState.isSubmitting,
+                    )
+                }
+            }
         },
     ) { padding ->
         when {
@@ -93,13 +90,14 @@ fun HolidayRegisterScreen(
                 modifier = Modifier.padding(padding),
             )
             else -> RegisterForm(
+                title = pageTitle,
                 uiState = uiState,
+                scrollState = scrollState,
                 datePickerState = datePickerState,
                 onStrokeChange = viewModel::updateStroke,
                 onReasonChange = viewModel::updateReason,
                 onDestinationChange = viewModel::updateDestination,
                 onUrgentPhoneChange = viewModel::updateUrgentPhone,
-                onSubmit = viewModel::submit,
                 modifier = Modifier.padding(padding),
             )
         }
@@ -112,199 +110,83 @@ fun HolidayRegisterScreen(
 
 @Composable
 private fun RegisterForm(
+    title: String,
     uiState: HolidayRegisterUiState,
+    scrollState: androidx.compose.foundation.ScrollState,
     datePickerState: HolidayDatePickerState,
     onStrokeChange: (String) -> Unit,
     onReasonChange: (String) -> Unit,
     onDestinationChange: (String) -> Unit,
     onUrgentPhoneChange: (String) -> Unit,
-    onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .verticalScroll(scrollState)
+            .padding(horizontal = 24.dp),
     ) {
-        // 错误提示
+        LxPageHeader(title = title)
+
         uiState.error?.let { error ->
-            Text(
-                text = error,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
+            Spacer(modifier = Modifier.height(14.dp))
+            LxInlineErrorCard(message = error)
+        }
+
+        LxField(label = "开始时间", required = true) {
+            LxSelectRow(
+                value = uiState.startDate,
+                placeholder = "选择开始时间",
+                onClick = { datePickerState.open(fieldIndex = 0, currentValue = uiState.startDate) },
             )
         }
 
-        // 日期范围
-        SectionLabel("时间安排")
-        DateField(
-            label = "开始时间",
-            value = uiState.startDate,
-            placeholder = "选择开始时间",
-            onClick = { datePickerState.open(fieldIndex = 0, currentValue = uiState.startDate) },
-        )
-        DateField(
-            label = "结束时间",
-            value = uiState.endDate,
-            placeholder = "选择结束时间",
-            onClick = { datePickerState.open(fieldIndex = 1, currentValue = uiState.endDate) },
-        )
+        LxField(label = "结束时间", required = true) {
+            LxSelectRow(
+                value = uiState.endDate,
+                placeholder = "选择结束时间",
+                onClick = { datePickerState.open(fieldIndex = 1, currentValue = uiState.endDate) },
+            )
+        }
 
-        // 离校/留校
-        SectionLabel("离校/留校")
-        StrokeRadioGroup(
-            options = uiState.strokeOptions,
-            selected = uiState.stroke,
-            onSelect = onStrokeChange,
-        )
+        if (uiState.strokeOptions.isNotEmpty()) {
+            LxField(label = "离校 / 留校", required = true) {
+                LxChoiceGroup(
+                    options = uiState.strokeOptions.map { it.label to it.value },
+                    selectedValue = uiState.stroke,
+                    onSelect = onStrokeChange,
+                )
+            }
+        }
 
-        // 事由
-        SectionLabel("事由")
-        OutlinedTextField(
-            value = uiState.reason,
-            onValueChange = onReasonChange,
-            label = { Text("事由") },
-            modifier = Modifier.fillMaxWidth(),
-            minLines = 2,
-            maxLines = 4,
-        )
+        LxField(label = "事由") {
+            LxTextArea(
+                value = uiState.reason,
+                onValueChange = onReasonChange,
+                placeholder = "填写离校或留校事由",
+            )
+        }
 
-        // 目的地（按节假日配置显隐）
         if (uiState.destinationEnabled) {
-            SectionLabel("目的地")
-            OutlinedTextField(
-                value = uiState.destination,
-                onValueChange = onDestinationChange,
-                label = { Text("目的地") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-            )
+            LxField(label = "目的地") {
+                LxInput(
+                    value = uiState.destination,
+                    onValueChange = onDestinationChange,
+                    placeholder = "填写目的地",
+                )
+            }
         }
 
-        // 紧急联系电话（按节假日配置显隐）
         if (uiState.urgentPhoneEnabled) {
-            SectionLabel("紧急联系电话")
-            OutlinedTextField(
-                value = uiState.urgentPhone,
-                onValueChange = onUrgentPhoneChange,
-                label = { Text("紧急联系电话") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-            )
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // 提交按钮
-        Button(
-            onClick = onSubmit,
-            enabled = !uiState.isSubmitting,
-            modifier = Modifier.fillMaxWidth().height(48.dp),
-        ) {
-            if (uiState.isSubmitting) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
-                    strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.onPrimary,
-                )
-            } else {
-                Text("提交登记")
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-    }
-}
-
-// ═══════════════ 日期可点字段 ═══════════════
-
-@Composable
-private fun DateField(
-    label: String,
-    value: String,
-    placeholder: String,
-    onClick: () -> Unit,
-) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = LxInkMuted,
-            modifier = Modifier.padding(bottom = 6.dp),
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(LxSand)
-                .clickable(onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = value.ifBlank { placeholder },
-                    fontSize = 15.sp,
-                    color = if (value.isBlank()) LxInkMuted.copy(alpha = 0.6f) else LxInk,
-                )
-                // 琥珀色小圆点提示可点击
-                if (value.isBlank()) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(LxTerra.copy(alpha = 0.5f)),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SectionLabel(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelLarge,
-        fontWeight = FontWeight.SemiBold,
-        color = LxInkMuted,
-    )
-}
-
-@Composable
-private fun StrokeRadioGroup(
-    options: List<StrokeOption>,
-    selected: String,
-    onSelect: (String) -> Unit,
-) {
-    Column(modifier = Modifier.selectableGroup()) {
-        options.forEach { option ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .selectable(
-                        selected = selected == option.value,
-                        onClick = { onSelect(option.value) },
-                        role = Role.RadioButton,
-                    )
-                    .padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(
-                    selected = selected == option.value,
-                    onClick = null,
-                )
-                Text(
-                    text = option.label,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(start = 8.dp),
+            LxField(label = "紧急联系电话") {
+                LxInput(
+                    value = uiState.urgentPhone,
+                    onValueChange = onUrgentPhoneChange,
+                    placeholder = "填写紧急联系电话",
                 )
             }
         }
+
+        Spacer(modifier = Modifier.height(32.dp))
     }
 }

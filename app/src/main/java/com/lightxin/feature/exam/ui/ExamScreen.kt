@@ -84,20 +84,28 @@ fun ExamScreen(
                     item("section") {
                         LxSectionLabel("成绩记录 · ${state.scores.size}", Modifier.padding(start = 24.dp, end = 24.dp, top = 26.dp, bottom = 4.dp))
                     }
-                    if (state.scores.isEmpty()) item("empty") {
-                        Text("该学期暂无成绩记录", fontSize = 13.sp, color = LxTextMuted, modifier = Modifier.padding(24.dp))
-                    }
-                    itemsIndexed(state.scores, key = { index, score -> "${score.courseCode}-$index" }) { index, score ->
-                        ScoreRow(
-                            score = score,
-                            modifier = Modifier
-                                .animateItem(
-                                    fadeInSpec = LxMotion.enter(),
-                                    placementSpec = LxMotion.placement(),
-                                    fadeOutSpec = LxMotion.exit(),
-                                )
-                                .lxStaggerEnter(index = index + 1, play = playStagger),
-                        )
+                    if (state.scores.isEmpty()) {
+                        item("empty") {
+                            Text("该学期暂无成绩记录", fontSize = 13.sp, color = LxTextMuted, modifier = Modifier.padding(24.dp))
+                        }
+                    } else {
+                        item("scores_group") {
+                            LxGroupCard(
+                                modifier = Modifier
+                                    .padding(horizontal = 20.dp, vertical = 6.dp)
+                                    .animateItem(
+                                        fadeInSpec = LxMotion.enter(),
+                                        placementSpec = LxMotion.placement(),
+                                        fadeOutSpec = LxMotion.exit(),
+                                    )
+                                    .lxStaggerEnter(index = 1, play = playStagger),
+                            ) {
+                                state.scores.forEachIndexed { index, score ->
+                                    if (index > 0) LxGroupDivider(startIndent = 16.dp)
+                                    ScoreRow(score = score)
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -152,7 +160,7 @@ private fun ScoreRow(score: ExamScore, modifier: Modifier = Modifier) {
         score.gpa.takeIf { it.isNotBlank() }?.let { "绩点 $it" },
         score.category.takeIf { it.isNotBlank() },
     ).joinToString(" · ")
-    Row(modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(score.courseName, fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, color = LxText, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(meta, fontSize = 12.5.sp, color = LxTextMuted, modifier = Modifier.padding(top = 5.dp))

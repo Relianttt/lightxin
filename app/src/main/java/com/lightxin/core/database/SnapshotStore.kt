@@ -42,6 +42,11 @@ class SnapshotStore @Inject constructor(
             session.requireCurrent(account.lease)
         }
     }
+
+    suspend fun delete(account: AccountContext, key: String) = withContext(Dispatchers.IO) {
+        session.requireCurrent(account.lease)
+        database.remoteSnapshotDao().delete(account.userCode, key)
+    }
 }
 
 object SnapshotKeys {
@@ -49,4 +54,6 @@ object SnapshotKeys {
     const val LaborActivities = "labor.activities"
     const val CreditOverview = "credit.overview"
     const val CreditRecords = "credit.records"
+    const val RunningDashboard = "running.dashboard"
+    const val AiClassCourses = "aiclass.courses"
 }

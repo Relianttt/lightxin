@@ -1,11 +1,6 @@
 package com.lightxin.feature.running.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,16 +9,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FiberManualRecord
 import androidx.compose.material.icons.outlined.FormatListBulleted
 import androidx.compose.material.icons.outlined.UploadFile
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,24 +23,22 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.lightxin.core.designsystem.component.LxCard
-import com.lightxin.core.designsystem.component.LxMenuDivider
+import com.lightxin.core.designsystem.component.LxGroupCard
+import com.lightxin.core.designsystem.component.LxGroupDivider
 import com.lightxin.core.designsystem.component.LxMenuRow
-import com.lightxin.core.designsystem.component.LxTopBar
-import com.lightxin.core.designsystem.theme.LxCream
-import com.lightxin.core.designsystem.theme.LxInk
-import com.lightxin.core.designsystem.theme.LxInkGhost
-import com.lightxin.core.designsystem.theme.LxInkMuted
-import com.lightxin.core.designsystem.theme.LxInkSoft
-import com.lightxin.core.designsystem.theme.LxSand
+import com.lightxin.core.designsystem.component.LxNavBar
+import com.lightxin.core.designsystem.component.LxPageHeader
+import com.lightxin.core.designsystem.component.LxSnackbarHost
+import com.lightxin.core.designsystem.component.lxHeaderCollapsed
+import com.lightxin.core.designsystem.theme.LxCanvas
+import com.lightxin.core.designsystem.theme.LxText
+import com.lightxin.core.designsystem.theme.LxTextMuted
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -65,6 +55,7 @@ fun RouteSimulationSettingsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
+    val listState = rememberLazyListState()
 
     LaunchedEffect(uiState.pendingSaveMessage) {
         uiState.pendingSaveMessage?.let {
@@ -75,24 +66,31 @@ fun RouteSimulationSettingsScreen(
 
     Scaffold(
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = { LxTopBar(title = "路线模拟", onBack = onBack) },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        containerColor = LxCanvas,
+        topBar = {
+            LxNavBar(
+                onBack = onBack,
+                title = "路线模拟",
+                collapsed = listState.lxHeaderCollapsed(),
+            )
+        },
+        snackbarHost = { LxSnackbarHost(snackbarHostState) },
     ) { padding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier.padding(padding).fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            item {
-                Text(
-                    text = "录制真实校园路线，作为后续模拟提交的底稿。",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+            item(key = "header") {
+                LxPageHeader(
+                    title = "路线模拟",
+                    subtitle = "录制真实校园路线，作为后续模拟提交的底稿。",
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
                 )
             }
-            item {
-                LxCard {
+            item(key = "summary") {
+                LxGroupCard {
                     Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
                         StatRow(label = "默认模板", value = uiState.defaultTemplate?.name ?: "未设置")
                         Spacer(modifier = Modifier.height(10.dp))
@@ -105,28 +103,26 @@ fun RouteSimulationSettingsScreen(
                     }
                 }
             }
-            item {
-                LxCard {
-                    Column {
-                        RouteMenuRow(
-                            icon = Icons.Outlined.FiberManualRecord,
-                            title = "录制新模板",
-                            onClick = onOpenRecord,
-                        )
-                        MenuDivider()
-                        RouteMenuRow(
-                            icon = Icons.Outlined.UploadFile,
-                            title = "导入模板",
-                            onClick = onOpenImport,
-                        )
-                        MenuDivider()
-                        RouteMenuRow(
-                            icon = Icons.Outlined.FormatListBulleted,
-                            title = "管理模板",
-                            hint = if (uiState.templates.isEmpty()) "暂无" else "${uiState.templates.size} 个",
-                            onClick = onOpenList,
-                        )
-                    }
+            item(key = "actions") {
+                LxGroupCard {
+                    RouteMenuRow(
+                        icon = Icons.Outlined.FiberManualRecord,
+                        title = "录制新模板",
+                        onClick = onOpenRecord,
+                    )
+                    LxGroupDivider(startIndent = 48.dp)
+                    RouteMenuRow(
+                        icon = Icons.Outlined.UploadFile,
+                        title = "导入模板",
+                        onClick = onOpenImport,
+                    )
+                    LxGroupDivider(startIndent = 48.dp)
+                    RouteMenuRow(
+                        icon = Icons.Outlined.FormatListBulleted,
+                        title = "管理模板",
+                        hint = if (uiState.templates.isEmpty()) "暂无" else "${uiState.templates.size} 个",
+                        onClick = onOpenList,
+                    )
                 }
             }
         }
@@ -139,8 +135,8 @@ private fun StatRow(label: String, value: String) {
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(text = label, fontSize = 14.sp, color = LxInkMuted)
-        Text(text = value, fontSize = 14.sp, color = LxInk, fontWeight = FontWeight.Medium)
+        Text(text = label, fontSize = 14.sp, color = LxTextMuted)
+        Text(text = value, fontSize = 14.sp, color = LxText, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -155,14 +151,14 @@ internal fun RouteMenuRow(
         icon = icon,
         title = title,
         hint = hint,
-        hintColor = LxInkMuted,
+        hintColor = LxTextMuted,
         onClick = onClick,
     )
 }
 
 @Composable
 internal fun MenuDivider() {
-    LxMenuDivider()
+    LxGroupDivider(startIndent = 48.dp)
 }
 
 internal fun formatDate(millis: Long): String =

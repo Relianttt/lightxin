@@ -55,6 +55,9 @@ import com.lightxin.core.designsystem.component.LxEmptyState
 import com.lightxin.core.designsystem.component.LxErrorState
 import com.lightxin.core.designsystem.component.LxFilterTabs
 import com.lightxin.core.designsystem.component.LxFloatingAction
+import com.lightxin.core.designsystem.component.LxGroupCard
+import com.lightxin.core.designsystem.component.LxGroupDivider
+import com.lightxin.core.designsystem.component.LxMonthHeader
 import com.lightxin.core.designsystem.component.LxNavBar
 import com.lightxin.core.designsystem.component.LxPageHeader
 import com.lightxin.core.designsystem.component.LxSkeletonList
@@ -212,28 +215,64 @@ fun RepairListScreen(
                                 )
                             }
                         }
-                        else -> itemsIndexed(shown, key = { _, item -> item.bxdh }) { index, item ->
-                            RepairRow(
-                                item = item,
-                                sharedTransitionScope = sharedTransitionScope.takeIf { pagerState.currentPage == pageIndex },
-                                animatedVisibilityScope = animatedVisibilityScope,
-                                onClick = {
-                                    viewModel.openDetail(item.id, item.bxdh) { onOpenDetail(item.bxdh) }
-                                },
-                                modifier = Modifier
-                                    .animateItem(
-                                        fadeInSpec = LxMotion.enter(),
-                                        placementSpec = LxMotion.placement(),
-                                        fadeOutSpec = LxMotion.exit(),
-                                    )
-                                    .lxStaggerEnter(index = index, play = playStagger),
-                            )
+                        else -> {
+                            val groups = groupRepairsByMonth(shown)
+                            groups.forEachIndexed { groupIndex, (month, groupItems) ->
+                                if (month != null) {
+                                    item(key = "month-$month") { LxMonthHeader(month) }
+                                }
+                                item(key = "group-${month?.toString() ?: "other"}-$groupIndex") {
+                                    LxGroupCard(
+                                        modifier = Modifier
+                                            .padding(horizontal = 20.dp, vertical = 6.dp)
+                                            .animateItem(
+                                                fadeInSpec = LxMotion.enter(),
+                                                placementSpec = LxMotion.placement(),
+                                                fadeOutSpec = LxMotion.exit(),
+                                            )
+                                            .lxStaggerEnter(index = groupIndex, play = playStagger),
+                                    ) {
+                                        groupItems.forEachIndexed { itemIndex, item ->
+                                            if (itemIndex > 0) LxGroupDivider(startIndent = 72.dp)
+                                            RepairRow(
+                                                item = item,
+                                                sharedTransitionScope = sharedTransitionScope.takeIf { pagerState.currentPage == pageIndex },
+                                                animatedVisibilityScope = animatedVisibilityScope,
+                                                onClick = {
+                                                    viewModel.openDetail(item.id, item.bxdh) { onOpenDetail(item.bxdh) }
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
         }
     }
+}
+
+private fun parseRepairMonth(raw: String): java.time.YearMonth? {
+    val match = Regex("""(\d{4})[-/](\d{2})""").find(raw) ?: return null
+    val year = match.groupValues[1].toIntOrNull() ?: return null
+    val month = match.groupValues[2].toIntOrNull() ?: return null
+    return runCatching { java.time.YearMonth.of(year, month) }.getOrNull()
+}
+
+private fun groupRepairsByMonth(items: List<RepairSummary>): List<Pair<java.time.YearMonth?, List<RepairSummary>>> {
+    val result = mutableListOf<Pair<java.time.YearMonth?, MutableList<RepairSummary>>>()
+    items.forEach { item ->
+        val month = parseRepairMonth(item.bxsj)
+        val last = result.lastOrNull()
+        if (last != null && last.first == month) {
+            last.second.add(item)
+        } else {
+            result.add(month to mutableListOf(item))
+        }
+    }
+    return result
 }
 
 @Composable
@@ -248,7 +287,7 @@ private fun RepairRow(
         modifier = modifier
             .fillMaxWidth()
             .lxPressable(onClick = onClick)
-            .padding(horizontal = 24.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.Top,
     ) {
         Box(

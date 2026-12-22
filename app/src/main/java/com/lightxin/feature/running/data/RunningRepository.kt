@@ -13,7 +13,6 @@ import com.lightxin.feature.running.domain.RunningStartInfo
 import com.lightxin.feature.running.domain.RunRecordVerdict
 import com.lightxin.feature.running.domain.SimConfig
 import com.lightxin.feature.running.domain.TrackPoint
-import dagger.hilt.android.scopes.ViewModelScoped
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import java.time.Instant
@@ -23,8 +22,9 @@ import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import java.util.Locale
 import javax.inject.Inject
+import javax.inject.Singleton
 
-@ViewModelScoped
+@Singleton
 class RunningRepository @Inject constructor(
     private val api: RunningApi,
     private val tokenManager: TokenManager,

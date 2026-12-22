@@ -51,7 +51,8 @@ import com.lightxin.core.designsystem.component.LxTopBar
 import com.lightxin.core.designsystem.theme.LxCream
 import com.lightxin.core.designsystem.theme.LxInk
 import com.lightxin.core.designsystem.theme.LxInkMuted
-import com.lightxin.core.designsystem.theme.LxRose
+import com.lightxin.core.designsystem.component.LxSwitch
+import com.lightxin.core.designsystem.theme.LxDanger
 import com.lightxin.core.designsystem.theme.LxSand
 import com.lightxin.core.designsystem.theme.LxTerra
 import com.lightxin.core.designsystem.theme.NewsreaderDisplay
@@ -194,7 +195,7 @@ private fun DeveloperToggleRow(
             color = LxInk,
             modifier = Modifier.weight(1f),
         )
-        Switch(
+        LxSwitch(
             checked = enabled,
             onCheckedChange = { checked ->
                 haptic.performHapticFeedback(
@@ -206,12 +207,6 @@ private fun DeveloperToggleRow(
                 )
                 onCheckedChange(checked)
             },
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                checkedTrackColor = LxTerra,
-                uncheckedThumbColor = MaterialTheme.colorScheme.surface,
-                uncheckedTrackColor = LxRose.copy(alpha = 0.18f),
-            ),
         )
     }
 }
@@ -276,7 +271,7 @@ private fun UpdateCheckRow(
                 Text(
                     text = "检测失败，请稍后再试",
                     fontSize = 13.sp,
-                    color = LxRose,
+                    color = LxDanger,
                 )
             }
         }
