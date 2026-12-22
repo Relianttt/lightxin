@@ -4,7 +4,7 @@ slug: auth-overview
 scope: core/auth/ 的校内认证基础设施：RSA 加密、Token DataStore、登录态/首启态 Flow、TokenRefresher 接口边界
 summary: auth 是校内默认栈的身份基础层，TokenManager 以 lightxin_auth DataStore 持久化 token 与用户字段，SessionManager 只暴露登录/首启/退出的窄接口，RSAUtils 同时承载登录密码和跑步数据两套公钥加密，TokenRefresher 作为 network 401 刷新的反向接口。
 status: current
-last_reviewed: 2026-05-05
+last_reviewed: 2026-12-15
 tags: [auth, token, datastore, rsa, session, refresh]
 depends_on: [login-overview, network-overview]
 ---
@@ -51,6 +51,7 @@ depends_on: [login-overview, network-overview]
 | `SessionManager.kt` | 面向 UI / navigation 的窄门面：`isLoggedIn / isOnboarded / markOnboarded() / logout()`。锚点：`app/src/main/java/com/lightxin/core/auth/SessionManager.kt:7-21` |
 | `TokenRefresher.kt` | 401 自动刷新用接口，隔离 network 和 login 之间的方向依赖。锚点：`app/src/main/java/com/lightxin/core/auth/TokenRefresher.kt:3-5` |
 | `QzxySessionStore.kt` | 趣智校园独立会话：`qzxy_session` DataStore 读写 `telephone / loginCode / userId / accountId / projectId / name`，暴露 `sessionFlow / current() / save() / clear()`。与校内身份完全隔离 |
+| `RememberedLoginStore.kt` / `QzxyLoginStore.kt` | 登录页预填：主 App 存学号 + 可选密码（DataStore `lightxin_login`）；趣智存手机号 + 可选密码（`qzxy_login`，与趣智会话分开，退出登录不清预填）。密码经 `CredentialCipher` 用 AndroidKeyStore AES/GCM 加密；两者 KeyStore 别名不同 |
 
 ### 2.2 TokenManager 是唯一校内身份持有者
 
@@ -166,7 +167,9 @@ depends_on: [login-overview, network-overview]
 - 账号顶号是常态：官方趣智 App 登录会顶掉本 App 的会话，反之亦然（协议层单会话），所以"回登录页"是常规路径而非异常
 - 注意 `projectId` 决定账户：同一手机号在不同项目下是**不同账户**，余额与服务端 `wallet` 返回为准
 
-锚点：`app/src/main/java/com/lightxin/core/auth/QzxySessionStore.kt`；细节见 [`water-overview.md`](water-overview.md)。
+登录页预填与上面两套会话都分开：`qzxy_login` 的 `saved_phone` 在密码/验证码登录成功后都会更新，密码只在密码登录且勾选「记住密码」时加密写入；验证码登录不改已存密码。主 App 与趣智的密码加解密共用 `CredentialCipher`，但 `keyAlias` 各自独立。
+
+锚点：`app/src/main/java/com/lightxin/core/auth/QzxySessionStore.kt`、`QzxyLoginStore.kt`、`RememberedLoginStore.kt`、`CredentialCipher.kt`；细节见 [`water-overview.md`](water-overview.md)。
 
 ## 4. 关键决策
 

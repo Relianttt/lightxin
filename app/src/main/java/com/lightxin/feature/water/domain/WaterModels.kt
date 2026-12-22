@@ -81,7 +81,7 @@ data class ActiveOrder(
 
 /** `rateOrder` 的返回：开阀要 [downData]，撤销要 [consumeDate]。 */
 data class RateOrderInfo(
-    /** 96 位 hex，原样转小写写进 0x21。 */
+    /** 48 字节裸载荷的 hex（新接口返回的整帧已在 QzxyRepository 里转换）。 */
     val downData: String,
     /** yyyyMMddHHmmss。 */
     val consumeDate: String,

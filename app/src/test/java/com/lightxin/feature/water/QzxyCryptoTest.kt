@@ -3,7 +3,7 @@ package com.lightxin.feature.water.data
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** 固定向量来自报告 §3.2（Python 独立算出）。 */
+/** 向量由 Python 独立算出；签名向量使用 6.5.31 新接口密钥（signParams1）。 */
 class QzxyCryptoTest {
 
     @Test
@@ -25,7 +25,7 @@ class QzxyCryptoTest {
             "xfModel" to "0",
         )
         assertEquals(
-            "310b0d8ea38113dee45b71a38700d490",
+            "e9b790184b45ac719f1525b21063ea19",
             QzxyCrypto.sign("a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6", fields),
         )
     }

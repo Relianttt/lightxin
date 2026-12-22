@@ -92,7 +92,10 @@ data class QzxyRateOrderResponse(
 ) : QzxyEnvelope
 
 data class QzxyRateOrderData(
-    /** 96 位大写 hex，直接转小写写进 0x21。 */
+    /**
+     * 6.5.31 起是整帧 ASCII 的 hex（含 `#`、CRC、末尾换行）；旧接口是 96 位裸载荷 hex。
+     * 由 [QzxyFrame.ratePayload] 统一转成 48 字节裸载荷再交给蓝牙层。
+     */
     val downData: String? = null,
     /** 厘。 */
     val rate: Long? = null,

@@ -42,19 +42,58 @@ object QzxyFrame {
     const val OK = 0x80
 
     /** 生成待发送的 ASCII 字节，含 `#` 前缀与小写 hex、`\n` 结尾。 */
-    fun encode(cmd: Int, data: ByteArray): ByteArray {
+    fun encode(cmd: Int, data: ByteArray): ByteArray =
+        frameText(REQUEST, cmd, data).toByteArray(Charsets.US_ASCII)
+
+    /**
+     * 组一整帧文本：`#` + hex + crc + `0x16`（可选换行）。
+     * 6.5.31 新接口的载荷（[ratePayload]、[uploadXfData]）按整帧文本处理，见 .agents 笔记。
+     */
+    fun frameText(
+        direction: Int,
+        cmd: Int,
+        data: ByteArray,
+        uppercase: Boolean = false,
+        newline: Boolean = true,
+    ): String {
+        val frame = frameBytes(direction, cmd, data)
+        val hex = frame.toHexLower().let { if (uppercase) it.uppercase() else it }
+        return "#" + hex + if (newline) "\n" else ""
+    }
+
+    /**
+     * 6.5.31 `downRate/rateOrder` 的 `downData`：整帧 ASCII 的 hex（含 `#` 与换行）→ 费率包 48 字节。
+     * 兼容旧的裸 48 字节 hex（有些学校/旧接口仍返回裸载荷）。
+     */
+    fun ratePayload(downDataHex: String): ByteArray {
+        val bytes = hexToBytes(downDataHex)
+        if (bytes.isEmpty() || bytes[0] != '#'.code.toByte()) return bytes
+        val frame = decodeLine(bytes.toString(Charsets.US_ASCII))
+            ?: throw IllegalArgumentException("费率帧无法解析")
+        require(frame.direction == REQUEST && frame.cmd == CMD_RATE) { "费率帧方向或命令不对" }
+        return frame.data
+    }
+
+    /**
+     * 6.5.31 `upload/data` 的 `xfData`：0x85 应答的整帧 ASCII 文本（大写 hex、不含换行）。
+     * 6.5.28 的旧接口传的是 42 字节裸载荷 hex；新接口直接传整帧文本。
+     */
+    fun uploadXfData(payload: ByteArray): String =
+        frameText(RESPONSE, CMD_COLLECT, payload, uppercase = true, newline = false)
+
+    private fun frameBytes(direction: Int, cmd: Int, data: ByteArray): ByteArray {
         val len = data.size + 3
         val frame = ByteArray(len + 5)
         frame[0] = HEAD_0.toByte()
         frame[1] = HEAD_1.toByte()
         frame[2] = len.toByte()
-        frame[3] = REQUEST.toByte()
+        frame[3] = direction.toByte()
         frame[4] = cmd.toByte()
         frame[5] = 0
         data.copyInto(frame, 6)
-        frame[frame.size - 2] = crc(REQUEST, cmd, data).toByte()
+        frame[frame.size - 2] = crc(direction, cmd, data).toByte()
         frame[frame.size - 1] = TAIL.toByte()
-        return ("#" + frame.toHexLower() + "\n").toByteArray(Charsets.US_ASCII)
+        return frame
     }
 
     /** 解析一行设备文本；校验失败返回 null。 */
@@ -185,7 +224,7 @@ internal suspend fun Channel<Frame>.awaitResponse(cmd: Int, timeoutMs: Long): Fr
 
 private val HEX = "0123456789abcdef".toCharArray()
 
-/** 小写 hex，用于帧文本与 HTTP 的 `xfData`。 */
+/** 小写 hex，用于蓝牙帧文本与日志。 */
 fun ByteArray.toHexLower(): String {
     val out = StringBuilder(size * 2)
     for (b in this) {

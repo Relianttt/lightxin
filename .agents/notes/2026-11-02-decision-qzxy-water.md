@@ -37,6 +37,7 @@ tags: [qzxy, water, bluetooth, network]
 - **设备判据按 `bigTypeId`，不按名字**；只有 `bigTypeId ∉ {4,5}` 报不支持。**不看 `communicationTypeId`**（2026-11-08：宽宏楼的蓝牙表因它被误判，linyu 也不用它）；`isBle` 服务端基本不下发、`smallTypeId == 1` 不代表蓝牙表，二者都不做判据。`communicationTypeId` / `isBle` / `realMac` 原值只进诊断文本（缺失显示「未下发」），「暂不支持」或开阀/结算失败时可一键复制。
 - **`0x23` 支持 28 字节短布局**（取自 linyu，梧州学院真机验证、本校未验证）：无 protocolType（传空串）、randomNumber 2 字节、state=`p[19]`、devType/a1=`p[23]`/`p[24]`；acct 沿用 `p[11..12]` 属推断。其余非 ≥31 长度仍拒绝。开阀/结算失败的诊断一律附最近一次 `0x23` 的 `len` + `hex`，能解析时再附 state / protocolType / randomNumber / macType。
 - `run`/`device` 帧协议、`0x23` 长布局、`0x86` 写回长度全部照报告 §9.4–9.7，不做"优化"。
+- 2026-12-15 服务器换代到 6.5.31 接口：路径/新签名密钥/整帧载荷见[6.5.31 接口换代](2026-12-15-learning-qzxy-631-api.md)。旧的 `order/upload/bluetooth/fail` 已不可用，新失败上报接口未决。
 
 ## 待真机确认（未写入代码承诺）
 

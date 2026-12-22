@@ -1,8 +1,12 @@
 package com.lightxin.feature.water.data
 
+import android.util.Log
 import com.lightxin.core.auth.QzxySession
 import com.lightxin.core.auth.QzxySessionStore
 import com.lightxin.core.network.ApiConstants
+import com.lightxin.feature.water.data.bt.QzxyFrame
+import com.lightxin.feature.water.data.bt.hexToBytes
+import com.lightxin.feature.water.data.bt.toHexLower
 import com.lightxin.feature.water.domain.DeviceStatus
 import com.lightxin.feature.water.domain.DeviceUseTime
 import com.lightxin.feature.water.domain.RateOrderInfo
@@ -13,8 +17,12 @@ import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** 趣智接口的业务失败。message 可直接展示。 */
-open class QzxyException(message: String, cause: Throwable? = null) : Exception(message, cause)
+/** 趣智接口的业务失败。message 可直接展示；[code] 是服务端 errorCode（本地失败为 null）。 */
+open class QzxyException(
+    message: String,
+    cause: Throwable? = null,
+    val code: Int? = null,
+) : Exception(message, cause)
 
 /** 会话失效（被顶号 / 过期），UI 应回登录页。 */
 class QzxySessionExpired(message: String) : QzxyException(message)
@@ -128,8 +136,17 @@ class QzxyRepository @Inject constructor(
             ),
         )
         val data = resp.data ?: throw QzxyException("下单失败")
+        val downData = try {
+            QzxyFrame.ratePayload(data.downData?.takeIf { it.isNotBlank() } ?: throw QzxyException("下单失败"))
+        } catch (e: QzxyException) {
+            throw e
+        } catch (e: Exception) {
+            throw QzxyException("下单失败", e)
+        }
+        if (downData.isEmpty()) throw QzxyException("下单失败")
         return RateOrderInfo(
-            downData = data.downData?.takeIf { it.isNotBlank() } ?: throw QzxyException("下单失败"),
+            // 下游（WaterOrderRunner）仍按旧的 48 字节裸载荷写 0x21
+            downData = downData.toHexLower(),
             consumeDate = data.consumeDate.orEmpty(),
             rateLi = data.rate ?: 0,
         )
@@ -137,19 +154,26 @@ class QzxyRepository @Inject constructor(
 
     override suspend fun uploadData(status: DeviceStatus, xfDataLower: String): SettleResult {
         val session = requireSession()
+        val payload = try {
+            hexToBytes(xfDataLower)
+        } catch (e: IllegalArgumentException) {
+            throw QzxyException("结算失败", e)
+        }
+        // 新接口要 0x85 应答的整帧文本（不是 42 字节裸载荷），签名按实际发送值算
+        val xfData = QzxyFrame.uploadXfData(payload)
         val signature = QzxyCrypto.sign(
             session.loginCode,
             mapOf(
                 "loginCode" to session.loginCode,
                 "telephone" to session.telephone,
-                "xfData" to xfDataLower,
+                "xfData" to xfData,
             ),
         )
         val resp = requireSuccess(
             api.uploadData(
                 protocolType = status.protocolType,
                 randomNumber = status.randomNumber,
-                xfData = xfDataLower,
+                xfData = xfData,
                 signature = signature,
             ),
         )
@@ -204,7 +228,8 @@ class QzxyRepository @Inject constructor(
             sessionStore.clear()
             throw QzxySessionExpired(message)
         }
-        throw QzxyException(message)
+        Log.w(LOG_TAG, "请求失败 errorCode=${env.errorCode} errorMessage=${env.errorMessage}")
+        throw QzxyException(message, code = env.errorCode)
     }
 
     private fun isSessionExpired(message: String?): Boolean {
@@ -235,6 +260,7 @@ class QzxyRepository @Inject constructor(
     }
 
     private companion object {
+        const val LOG_TAG = "QzxyRepository"
         val SESSION_EXPIRED_HINTS = listOf("登录", "失效", "过期", "请重新")
     }
 }

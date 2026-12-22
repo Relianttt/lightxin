@@ -1,9 +1,6 @@
 package com.lightxin.core.auth
 
 import android.content.Context
-import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyProperties
-import android.util.Base64
 import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -15,11 +12,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
-import java.security.KeyStore
-import javax.crypto.Cipher
-import javax.crypto.KeyGenerator
-import javax.crypto.SecretKey
-import javax.crypto.spec.GCMParameterSpec
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -81,56 +73,18 @@ class RememberedLoginStore @Inject constructor(
         }
     }
 
-    private fun encrypt(password: String): String {
-        val cipher = Cipher.getInstance(TRANSFORM).apply {
-            init(Cipher.ENCRYPT_MODE, obtainKey())
-        }
-        val body = cipher.doFinal(password.toByteArray(Charsets.UTF_8))
-        // iv 拼在密文前面，解密时按固定长度切开
-        return Base64.encodeToString(cipher.iv + body, Base64.NO_WRAP)
-    }
+    private val cipher = CredentialCipher(KEY_ALIAS)
 
-    private fun decrypt(payload: String): String {
-        val raw = Base64.decode(payload, Base64.NO_WRAP)
-        require(raw.size > IV_LENGTH) { "密文长度异常" }
-        val cipher = Cipher.getInstance(TRANSFORM).apply {
-            init(
-                Cipher.DECRYPT_MODE,
-                obtainKey(),
-                GCMParameterSpec(TAG_LENGTH_BITS, raw, 0, IV_LENGTH),
-            )
-        }
-        return String(cipher.doFinal(raw, IV_LENGTH, raw.size - IV_LENGTH), Charsets.UTF_8)
-    }
+    private fun encrypt(password: String): String = cipher.encrypt(password)
 
-    private fun obtainKey(): SecretKey {
-        val keyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
-        (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
-
-        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE)
-        generator.init(
-            KeyGenParameterSpec.Builder(
-                KEY_ALIAS,
-                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
-            )
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(256)
-                .build(),
-        )
-        return generator.generateKey()
-    }
+    private fun decrypt(payload: String): String = cipher.decrypt(payload)
 
     private companion object {
         val KEY_USER_CODE = stringPreferencesKey("saved_user_code")
         val KEY_REMEMBER = booleanPreferencesKey("remember_password")
         val KEY_ENCRYPTED_PASSWORD = stringPreferencesKey("encrypted_password")
 
-        const val KEYSTORE = "AndroidKeyStore"
         const val KEY_ALIAS = "lightxin.remembered_login"
-        const val TRANSFORM = "AES/GCM/NoPadding"
-        const val IV_LENGTH = 12
-        const val TAG_LENGTH_BITS = 128
         const val LOG_TAG = "RememberedLoginStore"
     }
 }

@@ -52,7 +52,7 @@ interface QzxyApi {
     ): QzxyDeviceResponse
 
     @FormUrlEncoded
-    @POST("order/downRate/bluetooth/rateOrder")
+    @POST("order/bluetooth/app/downRate/rateOrder")
     suspend fun rateOrder(
         @Field("deviceId") deviceId: String,
         @Field("macAddress") macAddress: String,
@@ -66,7 +66,7 @@ interface QzxyApi {
     ): QzxyRateOrderResponse
 
     @FormUrlEncoded
-    @POST("order/upload/bluetooth/data")
+    @POST("order/bluetooth/app/upload/data")
     suspend fun uploadData(
         @Field("protocolType") protocolType: String,
         @Field("randomNumber") randomNumber: String,
@@ -74,6 +74,10 @@ interface QzxyApi {
         @Field("signature") signature: String,
     ): QzxyUploadDataResponse
 
+    /**
+     * TODO(6.5.31): 旧路径现在回「系统版本错误,请更新到最新版本」；新版失败上报接口尚未确认
+     * （已排除 /order/bluetooth/app/upload/fail 等候选）。找到后替换路径并补抓包回放。
+     */
     @FormUrlEncoded
     @POST("order/upload/bluetooth/fail")
     suspend fun uploadFail(

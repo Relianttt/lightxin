@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.lightxin.core.auth.QzxyLoginStore
 import com.lightxin.feature.water.data.QzxyException
 import com.lightxin.feature.water.data.QzxyRepository
 import com.lightxin.feature.water.data.QzxySessionExpired
@@ -58,6 +59,7 @@ data class LoginUiState(
     val sending: Boolean = false,
     val loading: Boolean = false,
     val phoneError: String? = null,
+    val rememberPassword: Boolean = false,
 ) {
     val phoneValid: Boolean get() = phone.length == 11 && phone.startsWith("1")
 
@@ -71,6 +73,7 @@ data class LoginUiState(
 @HiltViewModel
 class QzxyLoginViewModel @Inject constructor(
     private val repository: QzxyRepository,
+    private val loginStore: QzxyLoginStore,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LoginUiState())
@@ -80,6 +83,29 @@ class QzxyLoginViewModel @Inject constructor(
     val events = _events.receiveAsFlow()
 
     private var countdownJob: Job? = null
+
+    init {
+        restoreRemembered()
+    }
+
+    /** 预填上次的手机号；勾过“记住密码”且能解密时连密码一起填上。 */
+    private fun restoreRemembered() {
+        viewModelScope.launch {
+            val phone = loginStore.loadPhone()
+            val password = loginStore.loadPassword()
+            _uiState.update {
+                it.copy(
+                    phone = if (it.phone.isBlank()) phone else it.phone,
+                    password = password.orEmpty(),
+                    rememberPassword = password != null,
+                )
+            }
+        }
+    }
+
+    fun onRememberPasswordChange(value: Boolean) {
+        _uiState.update { it.copy(rememberPassword = value) }
+    }
 
     fun onPhoneChange(value: String) {
         val digits = value.filter { it.isDigit() }.take(11)
@@ -128,6 +154,11 @@ class QzxyLoginViewModel @Inject constructor(
             }
             _uiState.update { it.copy(loading = false) }
             if (result.isSuccess) {
+                // 手机号总是记住（验证码登录也记）；密码只在密码登录且勾选时经 Keystore 加密落盘
+                when (state.mode) {
+                    LoginMode.Password -> loginStore.save(state.phone, state.password, state.rememberPassword)
+                    LoginMode.Sms -> loginStore.savePhone(state.phone)
+                }
                 _events.send(WaterEvent.LoginSuccess)
             } else {
                 result.onFailure { _events.send(WaterEvent.Message(it.message.orEmpty())) }
@@ -479,6 +510,7 @@ internal fun failureDiagnostic(device: WaterDevice, error: Throwable, statusPayl
     buildString {
         append(device.diagnostic)
         append("\nerror=").append(error.message.orEmpty())
+        (error as? QzxyException)?.code?.let { append("\nerrorCode=").append(it) }
         generateSequence(error.cause) { it.cause }.forEach { append(" <- ").append(it.message.orEmpty()) }
         if (statusPayload != null) {
             append("\n0x23 len=${statusPayload.size} hex=${statusPayload.toHexLower()}")

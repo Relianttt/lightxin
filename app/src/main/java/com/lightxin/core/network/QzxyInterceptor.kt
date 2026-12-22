@@ -62,7 +62,7 @@ class QzxyInterceptor @Inject constructor(
     }
 
     companion object {
-        const val USER_AGENT = "okhttp/4.2.2"
+        const val USER_AGENT = "okhttp/4.10.0"
         const val HEADER_USER_AGENT = "User-Agent"
         const val HEADER_CONFIG_PROJECT = "Config-Project"
         const val HEADER_CONFIG_KEYS = "Config-Keys"

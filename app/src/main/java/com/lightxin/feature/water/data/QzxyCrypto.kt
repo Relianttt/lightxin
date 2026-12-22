@@ -3,11 +3,15 @@ package com.lightxin.feature.water.data
 import java.security.MessageDigest
 
 /**
- * 趣智校园签名工具。算法来自官方 APK 的 `libklcxkjencry.so`，真机 6/6 复核（报告 §2.2、§9.8）。
+ * 趣智校园签名工具。双层 md5 结构不变；6.5.31 新接口换用与 `signParams1` 一致的新外层密钥。
  */
 object QzxyCrypto {
 
-    private const val SIGN_KEY = "sign-kailu-855c74a88b8b494187c99b08b8c9a744"
+    /**
+     * 6.5.31 起新接口用 `signParams1`：外层层密钥换成 sign-quzhi-*（另一把 signParams2 密钥未用到）。
+     * 来源：官方 6.5.31 APK 的 libklcxkjencry.so 运行期 signParams1 调用与抓包回放。
+     */
+    private const val SIGN_KEY = "sign-quzhi-d773120e929945b0d1c111e2d6bcf4c3"
     private const val SMS_SECRET_SALT = "klcx"
 
     /** 32 位小写十六进制。 */

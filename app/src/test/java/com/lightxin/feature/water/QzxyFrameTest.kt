@@ -5,6 +5,7 @@ import com.lightxin.feature.water.data.bt.QzxyFrame
 import com.lightxin.feature.water.data.bt.hexToBytes
 import com.lightxin.feature.water.data.bt.toHexLower
 import com.lightxin.feature.water.domain.UnsupportedProtocol
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -12,6 +13,42 @@ import org.junit.Assert.fail
 import org.junit.Test
 
 class QzxyFrameTest {
+
+
+    @Test
+    fun `新接口费率整帧 hex 解出裸载荷并兼容旧格式`() {
+        val payload = ByteArray(48) { i -> (i * 7 + 3).toByte() }
+        val frameHex = QzxyFrame.frameText(
+            QzxyFrame.REQUEST,
+            QzxyFrame.CMD_RATE,
+            payload,
+            uppercase = true,
+            newline = true,
+        ).toByteArray(Charsets.US_ASCII).toHexLower()
+        assertArrayEquals(payload, QzxyFrame.ratePayload(frameHex))
+        assertArrayEquals(payload, QzxyFrame.ratePayload(payload.toHexLower()))
+
+        val wrong = QzxyFrame.frameText(QzxyFrame.RESPONSE, QzxyFrame.CMD_RATE, payload)
+            .toByteArray(Charsets.US_ASCII).toHexLower()
+        try {
+            QzxyFrame.ratePayload(wrong)
+            fail("方向不对应拒绝")
+        } catch (_: IllegalArgumentException) {
+        }
+    }
+
+    @Test
+    fun `新接口结算 xfData 是 0x85 应答整帧文本`() {
+        val payload = ByteArray(42) { i -> (i * 3 + 5).toByte() }
+        val xfData = QzxyFrame.uploadXfData(payload)
+        val frame = QzxyFrame.decodeLine(xfData)!!
+        assertEquals(QzxyFrame.RESPONSE, frame.direction)
+        assertEquals(QzxyFrame.CMD_COLLECT, frame.cmd)
+        assertArrayEquals(payload, frame.data)
+        assertTrue(xfData.startsWith("#"))
+        assertTrue(xfData == xfData.uppercase())
+        assertTrue(!xfData.endsWith("\n"))
+    }
 
     @Test
     fun `编码查状态帧`() {

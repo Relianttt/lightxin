@@ -1,6 +1,8 @@
 package com.lightxin.feature.water.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,12 +16,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -34,10 +40,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -56,13 +64,17 @@ import com.lightxin.core.designsystem.component.LxTextField
 import com.lightxin.core.designsystem.component.lxHeaderCollapsed
 import com.lightxin.core.designsystem.theme.LxAccent
 import com.lightxin.core.designsystem.theme.LxAccentText
+import com.lightxin.core.designsystem.theme.LxCream
 import com.lightxin.core.designsystem.theme.LxCanvas
 import com.lightxin.core.designsystem.theme.LxDanger
+import com.lightxin.core.designsystem.theme.LxInk
 import com.lightxin.core.designsystem.theme.LxRadiusSm
 import com.lightxin.core.designsystem.theme.LxSurface
 import com.lightxin.core.designsystem.theme.LxTextFaint
 import com.lightxin.core.designsystem.theme.LxTextMuted
 import com.lightxin.core.designsystem.theme.LxTint
+import com.lightxin.core.designsystem.theme.LxTerra
+import com.lightxin.core.designsystem.theme.animatedPressColor
 import com.lightxin.core.designsystem.theme.lxPressable
 
 @Composable
@@ -215,6 +227,12 @@ fun QzxyLoginScreen(
                             },
                         )
                     }
+                    if (uiState.mode == LoginMode.Password) {
+                        RememberPasswordRow(
+                            checked = uiState.rememberPassword,
+                            onCheckedChange = viewModel::onRememberPasswordChange,
+                        )
+                    }
                 }
             }
         }
@@ -241,6 +259,43 @@ private fun SmsCodeChip(text: String, onClick: () -> Unit, enabled: Boolean) {
             fontWeight = FontWeight.Medium,
             color = if (enabled) LxAccentText else LxTextFaint,
             style = TextStyle(fontFeatureSettings = "tnum"),
+        )
+    }
+}
+
+/** 整行可点、按压走设计系统底色渐变的「记住密码」，与主 App 登录页一致。 */
+@Composable
+private fun RememberPasswordRow(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val bg by animatedPressColor(interactionSource, rest = Color.Transparent, pressed = LxCream)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(LxRadiusSm))
+            .background(bg)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Checkbox,
+            ) { onCheckedChange(!checked) },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = CheckboxDefaults.colors(
+                checkedColor = LxTerra,
+                checkmarkColor = MaterialTheme.colorScheme.onPrimary,
+            ),
+        )
+        Text(
+            text = "记住密码",
+            fontSize = 14.sp,
+            color = LxInk,
         )
     }
 }
