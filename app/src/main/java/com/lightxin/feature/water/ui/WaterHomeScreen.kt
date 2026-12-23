@@ -59,8 +59,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lightxin.core.designsystem.component.LocalLxWindowWidthClass
 import com.lightxin.core.designsystem.component.LxBottomSheet
 import com.lightxin.core.designsystem.component.LxConfirmSheet
+import com.lightxin.core.designsystem.component.LxContentContainer
 import com.lightxin.core.designsystem.component.LxEmptyState
 import com.lightxin.core.designsystem.component.LxFloatingAction
 import com.lightxin.core.designsystem.component.LxField
@@ -69,13 +71,17 @@ import com.lightxin.core.designsystem.component.LxGroupDivider
 import com.lightxin.core.designsystem.component.LxInput
 import com.lightxin.core.designsystem.component.LxNavBar
 import com.lightxin.core.designsystem.component.LxPageHeader
+import com.lightxin.core.designsystem.component.LxPaneEmptyState
 import com.lightxin.core.designsystem.component.LxPanel
 import com.lightxin.core.designsystem.component.LxPrimaryButton
 import com.lightxin.core.designsystem.component.LxSectionLabel
 import com.lightxin.core.designsystem.component.LxStatus
 import com.lightxin.core.designsystem.component.LxTextAction
 import com.lightxin.core.designsystem.component.LxTone
+import com.lightxin.core.designsystem.component.LxTwoPaneScaffold
+import com.lightxin.core.designsystem.component.LxWindowWidthClass
 import com.lightxin.core.designsystem.component.lxHeaderCollapsed
+import com.lightxin.core.designsystem.component.lxPaneSelectedBackground
 import com.lightxin.core.designsystem.component.rememberLxPullToRefreshState
 import com.lightxin.core.designsystem.theme.LxAccent
 import com.lightxin.core.designsystem.theme.LxCanvas
@@ -126,10 +132,14 @@ fun WaterHomeScreen(
         staggerDone = true
     }
     val playStagger = !staggerDone
+    val widthClass = LocalLxWindowWidthClass.current
+    val supportsTwoPane = widthClass.supportsTwoPane
+    val isMedium = widthClass == LxWindowWidthClass.Medium
+    var selectedMac by rememberSaveable { mutableStateOf<String?>(null) }
     val ensureScan = rememberBluetoothGate(BluetoothUse.Scan, snackbarHostState)
     val openDevice: (String) -> Unit = { mac ->
         viewModel.stopScan()
-        onOpenDevice(mac)
+        if (supportsTwoPane) selectedMac = mac else onOpenDevice(mac)
     }
 
     LaunchedEffect(shouldRefresh) {
@@ -149,146 +159,186 @@ fun WaterHomeScreen(
         }
     }
 
-    Scaffold(
-        modifier = modifier,
-        containerColor = LxCanvas,
-        topBar = {
-            LxNavBar(
-                onBack = onBack,
-                title = "趣智校园",
-                collapsed = listState.lxHeaderCollapsed(),
-                actions = {
-                    MoreMenu(
-                        onInputCode = { showInputSheet = true },
-                        onLogout = { showLogoutSheet = true },
-                    )
-                },
-            )
-        },
-        floatingActionButton = {
-            LxFloatingAction(text = "扫码", icon = Icons.Outlined.QrCodeScanner, onClick = onScan)
-        },
-        snackbarHost = { LxSnackbarHost(snackbarHostState) },
-    ) { padding ->
-        val refreshState = rememberLxPullToRefreshState()
-        PullToRefreshBox(
-            state = refreshState,
-            indicator = {
-                PullToRefreshDefaults.Indicator(
-                    state = refreshState,
-                    isRefreshing = uiState.isRefreshing,
-                    modifier = Modifier.align(Alignment.TopCenter),
-                    containerColor = LxSurface,
-                    color = LxAccent,
+    val leftScaffold: @Composable (Modifier) -> Unit = { scaffoldModifier ->
+        Scaffold(
+            modifier = scaffoldModifier,
+            containerColor = LxCanvas,
+            topBar = {
+                LxNavBar(
+                    onBack = onBack,
+                    backLabel = if (supportsTwoPane) "更多功能" else null,
+                    title = "趣智校园",
+                    collapsed = listState.lxHeaderCollapsed(),
+                    actions = {
+                        MoreMenu(
+                            onInputCode = { showInputSheet = true },
+                            onLogout = { showLogoutSheet = true },
+                        )
+                    },
                 )
             },
-            isRefreshing = uiState.isRefreshing,
-            onRefresh = viewModel::refresh,
-            modifier = Modifier.padding(padding).fillMaxSize(),
-        ) {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 112.dp),
-            ) {
-                item(key = "header") {
-                    LxPageHeader(title = "趣智校园")
-                    Spacer(Modifier.height(20.dp))
-                }
-                item(key = "balance") {
-                    BalancePanel(
-                        balance = uiState.balance,
-                        loading = uiState.balanceLoading,
-                        onRetry = viewModel::refresh,
-                        modifier = Modifier.lxStaggerEnter(index = 0, play = playStagger),
+            floatingActionButton = {
+                LxFloatingAction(text = "扫码", icon = Icons.Outlined.QrCodeScanner, onClick = onScan)
+            },
+            snackbarHost = { LxSnackbarHost(snackbarHostState) },
+        ) { padding ->
+            val refreshState = rememberLxPullToRefreshState()
+            PullToRefreshBox(
+                state = refreshState,
+                indicator = {
+                    PullToRefreshDefaults.Indicator(
+                        state = refreshState,
+                        isRefreshing = uiState.isRefreshing,
+                        modifier = Modifier.align(Alignment.TopCenter),
+                        containerColor = LxSurface,
+                        color = LxAccent,
                     )
-                }
-                uiState.activeOrder?.let { order ->
-                    item(key = "pending") {
-                        Spacer(Modifier.height(12.dp))
-                        PendingPanel(
-                            title = order.deviceName,
-                            opened = order.opened,
-                            onClick = { openDevice(order.mac) },
-                            modifier = Modifier.lxStaggerEnter(index = 1, play = playStagger),
-                        )
-                    }
-                }
-                if (uiState.recentDevices.isNotEmpty()) {
-                    item(key = "recentLabel") {
-                        LxSectionLabel(
-                            text = "最近使用",
-                            modifier = Modifier
-                                .padding(top = 24.dp, bottom = 8.dp)
-                                .lxStaggerEnter(index = 2, play = playStagger),
-                        )
-                    }
-                    item(key = "recent") {
-                        DeviceGroup(
-                            devices = uiState.recentDevices,
-                            onClick = openDevice,
-                            modifier = Modifier.lxStaggerEnter(index = 3, play = playStagger),
-                        )
-                    }
-                }
-                item(key = "nearbyLabel") {
-                    Row(
-                        modifier = Modifier
-                            .padding(top = 20.dp, bottom = 4.dp)
-                            .lxStaggerEnter(index = 4, play = playStagger),
-                        verticalAlignment = Alignment.CenterVertically,
+                },
+                isRefreshing = uiState.isRefreshing,
+                onRefresh = viewModel::refresh,
+                modifier = Modifier.padding(padding).fillMaxSize(),
+            ) {
+                val listContent: @Composable () -> Unit = {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 112.dp),
                     ) {
-                        LxSectionLabel(text = "附近设备", modifier = Modifier.weight(1f))
-                        val scanning = uiState.nearbyScan == NearbyScan.Scanning
-                        LxTextAction(
-                            text = if (scanning) "搜索中…" else "搜索",
-                            onClick = { ensureScan(viewModel::scanNearby) },
-                            enabled = !scanning,
-                        )
-                    }
-                }
-                // 最近使用里已有的设备不在附近列表重复出现
-                val recentMacs = uiState.recentDevices.mapTo(HashSet()) { it.mac }
-                val nearby = uiState.nearby.map { it.device }.filterNot { it.mac in recentMacs }
-                if (nearby.isNotEmpty()) {
-                    item(key = "nearby") {
-                        DeviceGroup(
-                            devices = nearby,
-                            onClick = openDevice,
-                            modifier = Modifier
-                                .padding(top = 4.dp)
-                                .animateContentSize(tween(LxMotion.StateMs, easing = LxMotion.EaseInOut)),
-                        )
-                    }
-                }
-                if (uiState.nearbyScan == NearbyScan.Done && nearby.isEmpty()) {
-                    item(key = "nearbyEmpty") {
-                        Text(
-                            text = if (uiState.nearby.isEmpty()) "附近没有发现设备" else "附近没有其他设备",
-                            fontSize = 13.sp,
-                            color = LxTextMuted,
-                            modifier = Modifier.padding(vertical = 12.dp),
-                        )
-                    }
-                }
-                if (uiState.localLoaded && uiState.recentDevices.isEmpty() && uiState.activeOrder == null && uiState.nearby.isEmpty()) {
-                    item(key = "empty") {
-                        Box(
-                            modifier = Modifier
-                                .fillParentMaxHeight(0.45f)
-                                .fillMaxWidth()
-                                .lxStaggerEnter(index = 5, play = playStagger),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            LxEmptyState(
-                                title = "还没有使用过的设备",
-                                body = "扫描设备上的二维码开始",
+                        item(key = "header") {
+                            LxPageHeader(title = "趣智校园")
+                            Spacer(Modifier.height(20.dp))
+                        }
+                        item(key = "balance") {
+                            BalancePanel(
+                                balance = uiState.balance,
+                                loading = uiState.balanceLoading,
+                                onRetry = viewModel::refresh,
+                                modifier = Modifier.lxStaggerEnter(index = 0, play = playStagger),
                             )
+                        }
+                        uiState.activeOrder?.let { order ->
+                            item(key = "pending") {
+                                Spacer(Modifier.height(12.dp))
+                                PendingPanel(
+                                    title = order.deviceName,
+                                    opened = order.opened,
+                                    onClick = { openDevice(order.mac) },
+                                    modifier = Modifier.lxStaggerEnter(index = 1, play = playStagger),
+                                )
+                            }
+                        }
+                        if (uiState.recentDevices.isNotEmpty()) {
+                            item(key = "recentLabel") {
+                                LxSectionLabel(
+                                    text = "最近使用",
+                                    modifier = Modifier
+                                        .padding(top = 24.dp, bottom = 8.dp)
+                                        .lxStaggerEnter(index = 2, play = playStagger),
+                                )
+                            }
+                            item(key = "recent") {
+                                DeviceGroup(
+                                    devices = uiState.recentDevices,
+                                    selectedMac = if (supportsTwoPane) selectedMac else null,
+                                    onClick = openDevice,
+                                    modifier = Modifier.lxStaggerEnter(index = 3, play = playStagger),
+                                )
+                            }
+                        }
+                        item(key = "nearbyLabel") {
+                            Row(
+                                modifier = Modifier
+                                    .padding(top = 20.dp, bottom = 4.dp)
+                                    .lxStaggerEnter(index = 4, play = playStagger),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                LxSectionLabel(text = "附近设备", modifier = Modifier.weight(1f))
+                                val scanning = uiState.nearbyScan == NearbyScan.Scanning
+                                LxTextAction(
+                                    text = if (scanning) "搜索中…" else "搜索",
+                                    onClick = { ensureScan(viewModel::scanNearby) },
+                                    enabled = !scanning,
+                                )
+                            }
+                        }
+                        // 最近使用里已有的设备不在附近列表重复出现
+                        val recentMacs = uiState.recentDevices.mapTo(HashSet()) { it.mac }
+                        val nearby = uiState.nearby.map { it.device }.filterNot { it.mac in recentMacs }
+                        if (nearby.isNotEmpty()) {
+                            item(key = "nearby") {
+                                DeviceGroup(
+                                    devices = nearby,
+                                    selectedMac = if (supportsTwoPane) selectedMac else null,
+                                    onClick = openDevice,
+                                    modifier = Modifier
+                                        .padding(top = 4.dp)
+                                        .animateContentSize(tween(LxMotion.StateMs, easing = LxMotion.EaseInOut)),
+                                )
+                            }
+                        }
+                        if (uiState.nearbyScan == NearbyScan.Done && nearby.isEmpty()) {
+                            item(key = "nearbyEmpty") {
+                                Text(
+                                    text = if (uiState.nearby.isEmpty()) "附近没有发现设备" else "附近没有其他设备",
+                                    fontSize = 13.sp,
+                                    color = LxTextMuted,
+                                    modifier = Modifier.padding(vertical = 12.dp),
+                                )
+                            }
+                        }
+                        if (uiState.localLoaded && uiState.recentDevices.isEmpty() && uiState.activeOrder == null && uiState.nearby.isEmpty()) {
+                            item(key = "empty") {
+                                Box(
+                                    modifier = Modifier
+                                        .fillParentMaxHeight(0.45f)
+                                        .fillMaxWidth()
+                                        .lxStaggerEnter(index = 5, play = playStagger),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    LxEmptyState(
+                                        title = "还没有使用过的设备",
+                                        body = "扫描设备上的二维码开始",
+                                    )
+                                }
+                            }
                         }
                     }
                 }
+                if (isMedium) {
+                    LxContentContainer { listContent() }
+                } else {
+                    listContent()
+                }
             }
         }
+    }
+
+    if (supportsTwoPane) {
+        LxTwoPaneScaffold(
+            paneKey = selectedMac.orEmpty(),
+            leftPane = { leftScaffold(Modifier) },
+            rightPane = { mac ->
+                if (mac.isNotBlank()) {
+                    WaterDeviceScreen(
+                        mac = mac,
+                        onBack = {
+                            viewModel.refresh()
+                            selectedMac = null
+                        },
+                        onRequireLogin = onRequireLogin,
+                    )
+                } else {
+                    LxPaneEmptyState(
+                        icon = Icons.Outlined.WaterDrop,
+                        title = "选择一台设备",
+                        subtitle = "此处将显示设备连接、用水控制与实时计费",
+                    )
+                }
+            },
+            modifier = modifier,
+        )
+    } else {
+        leftScaffold(modifier)
     }
 
     if (showInputSheet) {
@@ -398,11 +448,16 @@ private fun DeviceGroup(
     devices: List<RecentDevice>,
     onClick: (String) -> Unit,
     modifier: Modifier = Modifier,
+    selectedMac: String? = null,
 ) {
     LxGroupCard(modifier = modifier) {
         devices.forEachIndexed { index, device ->
             if (index > 0) LxGroupDivider()
-            RecentDeviceRow(device = device, onClick = { onClick(device.mac) })
+            RecentDeviceRow(
+                device = device,
+                selected = selectedMac != null && selectedMac.equals(device.mac, ignoreCase = true),
+                onClick = { onClick(device.mac) },
+            )
         }
     }
 }
@@ -462,10 +517,12 @@ private fun RecentDeviceRow(
     device: RecentDevice,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    selected: Boolean = false,
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .lxPaneSelectedBackground(selected)
             .lxPressable(onClick = onClick)
             .padding(horizontal = 15.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,

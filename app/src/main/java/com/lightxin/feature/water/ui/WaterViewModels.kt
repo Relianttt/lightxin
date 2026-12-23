@@ -374,7 +374,7 @@ class WaterDeviceViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
-    private val mac: String = Uri.decode(savedStateHandle.get<String>("mac").orEmpty())
+    private var currentMac: String = Uri.decode(savedStateHandle.get<String>("mac").orEmpty())
 
     private val _uiState = MutableStateFlow(WaterDeviceUiState())
     val uiState: StateFlow<WaterDeviceUiState> = _uiState.asStateFlow()
@@ -383,31 +383,55 @@ class WaterDeviceViewModel @Inject constructor(
     val events = _events.receiveAsFlow()
 
     init {
+        if (currentMac.isNotBlank()) {
+            load()
+        }
+    }
+
+    fun load(mac: String) {
+        val decoded = Uri.decode(mac)
+        if (decoded.isBlank()) return
+        val phase = _uiState.value.phase
+        if (decoded.equals(currentMac, ignoreCase = true) && phase !is DevicePhase.LoadFailed &&
+            (_uiState.value.device != null || phase == DevicePhase.Loading)
+        ) {
+            return
+        }
+        if (phase == DevicePhase.Connecting || phase == DevicePhase.Starting ||
+            phase == DevicePhase.Running || phase == DevicePhase.Settling
+        ) {
+            return
+        }
+        currentMac = decoded
+        _uiState.value = WaterDeviceUiState()
         load()
     }
 
     fun load() {
+        val targetMac = currentMac
+        if (targetMac.isBlank()) return
         _uiState.update { it.copy(phase = DevicePhase.Loading) }
         viewModelScope.launch {
             if (repository.session() == null) {
                 _events.send(WaterEvent.RequireLogin)
                 return@launch
             }
-            val device = repository.deviceByMac(mac).getOrElse { error ->
+            val device = repository.deviceByMac(targetMac).getOrElse { error ->
                 if (error is QzxySessionExpired) {
                     _events.send(WaterEvent.RequireLogin)
-                } else {
+                } else if (currentMac == targetMac) {
                     _uiState.update { it.copy(phase = DevicePhase.LoadFailed(error.message.orEmpty())) }
                 }
                 return@launch
             }
+            if (currentMac != targetMac) return@launch
             val balance = repository.wallet().getOrNull()
             val active = store.activeOrder.first()
             val phase = when {
                 !device.isSupported -> DevicePhase.Unsupported("暂不支持此设备")
                 !device.isEnabled -> DevicePhase.Unsupported("设备已停用")
                 store.pendingCleanup(device.macWithColon) != null -> DevicePhase.CleanupPending
-                active?.mac == mac -> if (active?.opened == true) DevicePhase.Running else DevicePhase.NeedSettle
+                active?.mac == targetMac -> if (active?.opened == true) DevicePhase.Running else DevicePhase.NeedSettle
                 else -> DevicePhase.Idle
             }
             _uiState.update {
@@ -415,7 +439,7 @@ class WaterDeviceViewModel @Inject constructor(
                     device = device,
                     balance = balance ?: it.balance,
                     phase = phase,
-                    runningSince = if (active?.mac == mac) active?.startedAt else null,
+                    runningSince = if (active?.mac == targetMac) active?.startedAt else null,
                     diagnostic = if (phase is DevicePhase.Unsupported) device.diagnostic else null,
                 )
             }
@@ -485,13 +509,13 @@ class WaterDeviceViewModel @Inject constructor(
         _events.send(WaterEvent.Message(error.message.orEmpty()))
         var active = store.activeOrder.first()
         // 结算失败后阀门状态未知，按「未结算」处理，重进页面不再显示使用中
-        if (active != null && active.mac == mac && active.opened) {
+        if (active != null && active.mac == currentMac && active.opened) {
             active = active.copy(opened = false)
             store.setActiveOrder(active)
         }
         val next = when {
-            store.pendingCleanup(mac) != null -> DevicePhase.CleanupPending
-            active?.mac.equals(mac, ignoreCase = true) -> DevicePhase.NeedSettle
+            store.pendingCleanup(currentMac) != null -> DevicePhase.CleanupPending
+            active?.mac.equals(currentMac, ignoreCase = true) -> DevicePhase.NeedSettle
             error.message == "设备使用中" -> DevicePhase.BusyByOther
             else -> DevicePhase.Idle
         }

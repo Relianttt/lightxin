@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Scaffold
@@ -55,10 +56,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lightxin.core.designsystem.component.LocalInDetailPane
+import com.lightxin.core.designsystem.component.LocalLxWindowWidthClass
 import com.lightxin.core.designsystem.component.LxBottomBar
 import com.lightxin.core.designsystem.component.LxBottomSheet
 import com.lightxin.core.designsystem.component.LxCallout
 import com.lightxin.core.designsystem.component.LxConfirmSheet
+import com.lightxin.core.designsystem.component.LxContentContainer
 import com.lightxin.core.designsystem.component.LxEmptyState
 import com.lightxin.core.designsystem.component.LxErrorState
 import com.lightxin.core.designsystem.component.LxGhostButton
@@ -73,7 +77,10 @@ import com.lightxin.core.designsystem.component.LxSkeletonList
 import com.lightxin.core.designsystem.component.LxStatus
 import com.lightxin.core.designsystem.component.LxTextButton
 import com.lightxin.core.designsystem.component.LxTone
+import com.lightxin.core.designsystem.component.LxWindowWidthClass
 import com.lightxin.core.designsystem.component.lxHeaderCollapsed
+import com.lightxin.core.designsystem.component.lxScreenContainerColor
+import com.lightxin.core.designsystem.component.lxScreenWindowInsets
 import com.lightxin.core.designsystem.theme.LxAccent
 import com.lightxin.core.designsystem.theme.LxAccentText
 import com.lightxin.core.designsystem.theme.LxCanvas
@@ -103,9 +110,15 @@ fun WaterDeviceScreen(
     onBack: () -> Unit,
     onRequireLogin: () -> Unit,
     modifier: Modifier = Modifier,
+    mac: String? = null,
     viewModel: WaterDeviceViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val inDetailPane = LocalInDetailPane.current
+    val isWide = LocalLxWindowWidthClass.current != LxWindowWidthClass.Compact
+    LaunchedEffect(mac) {
+        if (!mac.isNullOrBlank()) viewModel.load(mac)
+    }
     val phase = uiState.phase
     val device = uiState.device
     val staged = phase.isStaged()
@@ -143,7 +156,8 @@ fun WaterDeviceScreen(
             else -> onBack()
         }
     }
-    BackHandler(enabled = true, onBack = backAction)
+    val backHandlerEnabled = !inDetailPane || blocked || phase == DevicePhase.Running
+    BackHandler(enabled = backHandlerEnabled, onBack = backAction)
 
     val ensureBluetoothThen = rememberBluetoothGate(BluetoothUse.Connect, snackbarHostState)
 
@@ -206,7 +220,7 @@ fun WaterDeviceScreen(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize().background(LxCanvas)) {
+    Box(modifier = modifier.fillMaxSize().background(lxScreenContainerColor())) {
         WaterLevel(
             level = when (phase) {
                 DevicePhase.Connecting, DevicePhase.Starting -> 0.1f
@@ -217,6 +231,7 @@ fun WaterDeviceScreen(
         )
         Scaffold(
             containerColor = Color.Transparent,
+            contentWindowInsets = lxScreenWindowInsets(),
             topBar = {
                 LxNavBar(
                     onBack = backAction,
@@ -226,16 +241,25 @@ fun WaterDeviceScreen(
             },
             bottomBar = {
                 if (showBottomBar) {
+                    val btnWrap: @Composable (@Composable () -> Unit) -> Unit = { inner ->
+                        if (!inDetailPane && isWide) {
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                Box(Modifier.widthIn(max = 640.dp).fillMaxWidth()) { inner() }
+                            }
+                        } else {
+                            inner()
+                        }
+                    }
                     if (staged) {
                         // 水位要漫到按钮后面，不用带底色的 LxBottomBar
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .navigationBarsPadding()
+                                .then(if (inDetailPane) Modifier else Modifier.navigationBarsPadding())
                                 .padding(horizontal = 24.dp, vertical = 12.dp),
-                        ) { actionButton() }
+                        ) { btnWrap { actionButton() } }
                     } else {
-                        LxBottomBar { actionButton() }
+                        LxBottomBar { btnWrap { actionButton() } }
                     }
                 }
             },
