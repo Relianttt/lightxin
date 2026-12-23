@@ -2,6 +2,7 @@ package com.lightxin.feature.running.ui
 
 import android.Manifest
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -27,9 +28,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,18 +42,32 @@ import androidx.compose.ui.unit.dp
 import com.lightxin.core.designsystem.theme.LxTabularNums
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.ui.platform.LocalContext
+import com.lightxin.core.designsystem.component.LocalLxWindowWidthClass
 import com.lightxin.core.designsystem.component.LxButton
 import com.lightxin.core.designsystem.component.LxCard
+import com.lightxin.core.designsystem.component.LxContentContainer
 import com.lightxin.core.designsystem.component.LxDetailRow
 import com.lightxin.core.designsystem.component.LxError
 import com.lightxin.core.designsystem.component.LxLoading
 import com.lightxin.core.designsystem.component.LxOutlinedButton
+import com.lightxin.core.designsystem.component.LxPaneEmptyState
 import com.lightxin.core.designsystem.component.LxTopBar
+import com.lightxin.core.designsystem.component.LxTwoPaneScaffold
+import com.lightxin.core.designsystem.component.LxWindowWidthClass
+import com.lightxin.core.designsystem.component.lxPaneSelectedBackground
 import com.lightxin.feature.running.domain.ClubSummary
 import com.lightxin.feature.running.domain.RunningDashboard
+import com.lightxin.feature.running.exercise.ui.ClubDetailScreen
+import com.lightxin.feature.running.exercise.ui.ExerciseCheckScreen
 import com.lightxin.feature.running.service.RunTrackingService
 import kotlinx.coroutines.launch
 import java.util.Locale
+
+private sealed interface RunningPaneKey {
+    data object Empty : RunningPaneKey
+    data object Club : RunningPaneKey
+    data class Check(val autoId: String, val memberId: String) : RunningPaneKey
+}
 
 @Composable
 fun RunningHomeScreen(
@@ -66,6 +83,18 @@ fun RunningHomeScreen(
     val scope = rememberCoroutineScope()
     var permissionError by remember { mutableStateOf<String?>(null) }
     val dashboardError = uiState.dashboardError
+    val widthClass = LocalLxWindowWidthClass.current
+    val supportsTwoPane = widthClass.supportsTwoPane
+    val isMedium = widthClass == LxWindowWidthClass.Medium
+    var showClubInPane by rememberSaveable { mutableStateOf(false) }
+    var checkAutoId by rememberSaveable { mutableStateOf<String?>(null) }
+    var checkMemberId by rememberSaveable { mutableStateOf<String?>(null) }
+    var clubRefreshTick by rememberSaveable { mutableIntStateOf(0) }
+
+    BackHandler(enabled = supportsTwoPane && checkAutoId != null) {
+        checkAutoId = null
+        checkMemberId = null
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
@@ -106,41 +135,105 @@ fun RunningHomeScreen(
         permissionLauncher.launch(permissions)
     }
 
-    Scaffold(
-        modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            if (onBack != null) {
-                LxTopBar(title = "运动跑步", onBack = onBack)
-            }
-        },
-    ) { padding ->
-        when {
-            uiState.isDashboardLoading -> LxLoading(modifier = Modifier.padding(padding))
-            dashboardError != null -> LxError(
-                message = dashboardError,
-                onRetry = viewModel::refreshDashboard,
-                modifier = Modifier.padding(padding),
-            )
-            else -> RunningHomeContent(
-                dashboard = uiState.dashboard,
-                isStarting = uiState.isStarting,
-                isActive = uiState.isRunSessionActive,
-                trackerLabel = uiState.trackerState.locationLabel,
-                startError = permissionError ?: uiState.startError,
-                advancedEnabled = uiState.advancedEnabled,
-                onOpenClub = onOpenClub,
-                onPrimaryAction = {
-                    if (uiState.isRunSessionActive) {
-                        onOpenActive()
-                    } else {
-                        requestAndStart()
+    val leftScaffold: @Composable (Modifier) -> Unit = { scaffoldModifier ->
+        Scaffold(
+            modifier = scaffoldModifier,
+            containerColor = MaterialTheme.colorScheme.background,
+            topBar = {
+                if (onBack != null) {
+                    LxTopBar(title = "运动跑步", onBack = onBack)
+                }
+            },
+        ) { padding ->
+            when {
+                uiState.isDashboardLoading -> LxLoading(modifier = Modifier.padding(padding))
+                dashboardError != null -> LxError(
+                    message = dashboardError,
+                    onRetry = viewModel::refreshDashboard,
+                    modifier = Modifier.padding(padding),
+                )
+                else -> {
+                    val content: @Composable (Modifier) -> Unit = { contentModifier ->
+                        RunningHomeContent(
+                            dashboard = uiState.dashboard,
+                            isStarting = uiState.isStarting,
+                            isActive = uiState.isRunSessionActive,
+                            trackerLabel = uiState.trackerState.locationLabel,
+                            startError = permissionError ?: uiState.startError,
+                            advancedEnabled = uiState.advancedEnabled,
+                            clubSelected = supportsTwoPane && (showClubInPane || checkAutoId != null),
+                            onOpenClub = {
+                                if (supportsTwoPane) {
+                                    showClubInPane = true
+                                    checkAutoId = null
+                                    checkMemberId = null
+                                } else {
+                                    onOpenClub()
+                                }
+                            },
+                            onPrimaryAction = {
+                                if (uiState.isRunSessionActive) {
+                                    onOpenActive()
+                                } else {
+                                    requestAndStart()
+                                }
+                            },
+                            onSimAction = onOpenSim,
+                            modifier = contentModifier,
+                        )
                     }
-                },
-                onSimAction = onOpenSim,
-                modifier = Modifier.padding(padding),
-            )
+                    if (isMedium) {
+                        LxContentContainer(modifier = Modifier.padding(padding)) {
+                            content(Modifier)
+                        }
+                    } else {
+                        content(Modifier.padding(padding))
+                    }
+                }
+            }
         }
+    }
+
+    if (supportsTwoPane) {
+        val paneKey: RunningPaneKey = when {
+            checkAutoId != null && checkMemberId != null -> RunningPaneKey.Check(checkAutoId!!, checkMemberId!!)
+            showClubInPane -> RunningPaneKey.Club
+            else -> RunningPaneKey.Empty
+        }
+        LxTwoPaneScaffold(
+            paneKey = paneKey,
+            modifier = modifier,
+            leftPane = { leftScaffold(Modifier) },
+            rightPane = { key ->
+                when (key) {
+                    is RunningPaneKey.Check -> ExerciseCheckScreen(
+                        autoId = key.autoId,
+                        memberId = key.memberId,
+                        onBack = {
+                            checkAutoId = null
+                            checkMemberId = null
+                        },
+                        onCheckSuccess = { clubRefreshTick++ },
+                    )
+                    RunningPaneKey.Club -> ClubDetailScreen(
+                        onBack = { showClubInPane = false },
+                        onStartCheck = { autoId, memberId ->
+                            checkAutoId = autoId
+                            checkMemberId = memberId
+                        },
+                        shouldRefresh = clubRefreshTick > 0,
+                        onRefreshConsumed = { clubRefreshTick = 0 },
+                    )
+                    RunningPaneKey.Empty -> LxPaneEmptyState(
+                        icon = Icons.Default.DirectionsRun,
+                        title = "查看体育俱乐部",
+                        subtitle = "点击左侧体育课程卡片查看考勤任务与打卡二维码",
+                    )
+                }
+            },
+        )
+    } else {
+        leftScaffold(modifier)
     }
 }
 
@@ -155,6 +248,7 @@ private fun RunningHomeContent(
     onPrimaryAction: () -> Unit,
     onSimAction: () -> Unit,
     modifier: Modifier = Modifier,
+    clubSelected: Boolean = false,
     onOpenClub: () -> Unit = {},
 ) {
     LazyColumn(
@@ -182,7 +276,7 @@ private fun RunningHomeContent(
 
         dashboard?.clubSummary?.let { club ->
             item {
-                ClubSummaryCard(club = club, onClick = onOpenClub)
+                ClubSummaryCard(club = club, selected = clubSelected, onClick = onOpenClub)
             }
         }
 
@@ -231,11 +325,13 @@ private fun RunningHomeContent(
 private fun ClubSummaryCard(
     club: ClubSummary,
     onClick: () -> Unit,
+    selected: Boolean = false,
 ) {
     LxCard(modifier = Modifier.clickable(onClick = onClick)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .lxPaneSelectedBackground(selected)
                 .padding(20.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

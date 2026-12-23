@@ -33,8 +33,8 @@ class ExerciseCheckViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
-    private val autoId: String = savedStateHandle["autoId"] ?: ""
-    private val memberId: String = savedStateHandle["memberId"] ?: ""
+    private var currentAutoId: String = savedStateHandle["autoId"] ?: ""
+    private var currentMemberId: String = savedStateHandle["memberId"] ?: ""
 
     private val _uiState = MutableStateFlow(ExerciseCheckUiState())
     val uiState: StateFlow<ExerciseCheckUiState> = _uiState
@@ -42,6 +42,20 @@ class ExerciseCheckViewModel @Inject constructor(
     private var sessionJob: Job? = null
 
     init {
+        if (currentAutoId.isNotBlank() && currentMemberId.isNotBlank()) {
+            startSession()
+        }
+    }
+
+    /** 双栏嵌入模式复用同一个 ViewModel 实例时，切换考勤任务需重新启动会话。 */
+    fun load(autoId: String, memberId: String) {
+        if (autoId == currentAutoId && memberId == currentMemberId && sessionJob?.isActive == true) {
+            return
+        }
+        currentAutoId = autoId
+        currentMemberId = memberId
+        sessionJob?.cancel()
+        _uiState.value = ExerciseCheckUiState()
         startSession()
     }
 
@@ -50,7 +64,7 @@ class ExerciseCheckViewModel @Inject constructor(
         sessionJob?.cancel()
         sessionJob = viewModelScope.launch {
             val studentCode = repository.currentStudentCode().trim()
-            if (autoId.isBlank() || memberId.isBlank() || studentCode.isBlank()) {
+            if (currentAutoId.isBlank() || currentMemberId.isBlank() || studentCode.isBlank()) {
                 _uiState.update {
                     it.copy(
                         phase = CheckPhase.ERROR,
@@ -72,8 +86,8 @@ class ExerciseCheckViewModel @Inject constructor(
                     pollWarning = null,
                     errorMessage = null,
                     qrContent = ExerciseQrPayload(
-                        exerciseId = autoId,
-                        memberId = memberId,
+                        exerciseId = currentAutoId,
+                        memberId = currentMemberId,
                         studentCode = studentCode,
                         timestamp = timestamp,
                     ).toJson(),

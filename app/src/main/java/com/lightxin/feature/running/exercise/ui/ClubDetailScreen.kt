@@ -48,15 +48,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.lightxin.core.designsystem.component.LocalInDetailPane
+import com.lightxin.core.designsystem.component.LocalLxWindowWidthClass
 import com.lightxin.core.designsystem.component.LxCard
+import com.lightxin.core.designsystem.component.LxContentContainer
 import com.lightxin.core.designsystem.component.LxError
 import com.lightxin.core.designsystem.component.LxLoading
 import com.lightxin.core.designsystem.component.LxNavBar
 import com.lightxin.core.designsystem.component.LxPageHeader
 import com.lightxin.core.designsystem.component.LxPrimaryButton
+import com.lightxin.core.designsystem.component.LxWindowWidthClass
 import com.lightxin.core.designsystem.component.lxHeaderCollapsed
+import com.lightxin.core.designsystem.component.lxScreenContainerColor
+import com.lightxin.core.designsystem.component.lxScreenWindowInsets
 import com.lightxin.core.designsystem.theme.LxAccent
-import com.lightxin.core.designsystem.theme.LxCanvas
 import com.lightxin.core.designsystem.theme.LxDanger
 import com.lightxin.core.designsystem.theme.LxHairline
 import com.lightxin.core.designsystem.theme.LxMotion
@@ -81,6 +86,8 @@ fun ClubDetailScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val listState = rememberLazyListState()
+    val inDetailPane = LocalInDetailPane.current
+    val isWide = LocalLxWindowWidthClass.current != LxWindowWidthClass.Compact
 
     LaunchedEffect(shouldRefresh) {
         if (shouldRefresh) {
@@ -91,7 +98,8 @@ fun ClubDetailScreen(
 
     Scaffold(
         modifier = modifier,
-        containerColor = LxCanvas,
+        containerColor = lxScreenContainerColor(),
+        contentWindowInsets = lxScreenWindowInsets(),
         topBar = {
             LxNavBar(
                 onBack = onBack,
@@ -107,20 +115,33 @@ fun ClubDetailScreen(
                 onRetry = viewModel::load,
                 modifier = Modifier.padding(padding),
             )
-            else -> LazyColumn(
-                state = listState,
-                modifier = Modifier.padding(padding).fillMaxSize(),
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                item(key = "header") {
-                    LxPageHeader(
-                        title = "俱乐部详情",
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
-                    )
+            else -> {
+                val listContent: @Composable () -> Unit = {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 32.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        item(key = "header") {
+                            LxPageHeader(
+                                title = "俱乐部详情",
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                            )
+                        }
+                        items(uiState.tasks, key = { it.autoId }) { task ->
+                            TaskCard(task = task, onStartCheck = onStartCheck)
+                        }
+                    }
                 }
-                items(uiState.tasks, key = { it.autoId }) { task ->
-                    TaskCard(task = task, onStartCheck = onStartCheck)
+                if (!inDetailPane && isWide) {
+                    LxContentContainer(modifier = Modifier.padding(padding)) {
+                        listContent()
+                    }
+                } else {
+                    Box(modifier = Modifier.padding(padding)) {
+                        listContent()
+                    }
                 }
             }
         }

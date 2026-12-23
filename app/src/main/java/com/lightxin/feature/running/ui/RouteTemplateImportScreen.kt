@@ -36,6 +36,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.lightxin.core.designsystem.component.LocalInDetailPane
+import com.lightxin.core.designsystem.component.LocalLxWindowWidthClass
+import com.lightxin.core.designsystem.component.LxContentContainer
 import com.lightxin.core.designsystem.component.LxEmptyState
 import com.lightxin.core.designsystem.component.LxGhostButton
 import com.lightxin.core.designsystem.component.LxNavBar
@@ -44,6 +47,9 @@ import com.lightxin.core.designsystem.component.LxPrimaryButton
 import com.lightxin.core.designsystem.component.LxSectionLabel
 import com.lightxin.core.designsystem.component.LxTextAction
 import com.lightxin.core.designsystem.component.LxTone
+import com.lightxin.core.designsystem.component.LxWindowWidthClass
+import com.lightxin.core.designsystem.component.lxScreenContainerColor
+import com.lightxin.core.designsystem.component.lxScreenWindowInsets
 import com.lightxin.core.designsystem.theme.LxAccent
 import com.lightxin.core.designsystem.theme.LxCanvas
 import com.lightxin.core.designsystem.theme.LxDanger
@@ -69,6 +75,8 @@ fun RouteTemplateImportScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val preview = importState.preview
+    val inDetailPane = LocalInDetailPane.current
+    val isWide = LocalLxWindowWidthClass.current != LxWindowWidthClass.Compact
 
     LaunchedEffect(Unit) { viewModel.resetImport() }
 
@@ -103,9 +111,14 @@ fun RouteTemplateImportScreen(
 
     Scaffold(
         modifier = modifier,
-        containerColor = LxCanvas,
+        containerColor = lxScreenContainerColor(),
+        contentWindowInsets = lxScreenWindowInsets(),
         topBar = {
-            LxNavBar(onBack = onBack) {
+            LxNavBar(
+                onBack = onBack,
+                backLabel = if (inDetailPane) "关闭" else null,
+                showBackInDetailPane = true,
+            ) {
                 if (preview != null || importState.parseError != null) {
                     LxTextAction(
                         text = "重新选择",
@@ -116,52 +129,61 @@ fun RouteTemplateImportScreen(
             }
         },
     ) { padding ->
-        when {
-            importState.parseError != null -> Column(
-                modifier = Modifier.padding(padding).fillMaxSize().padding(24.dp),
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Text(
-                    text = "文件解析失败",
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = LxText,
+        val body: @Composable () -> Unit = {
+            when {
+                importState.parseError != null -> Column(
+                    modifier = Modifier.fillMaxSize().padding(24.dp),
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        text = "文件解析失败",
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = LxText,
+                    )
+                    Text(
+                        text = importState.parseError.orEmpty(),
+                        fontSize = 12.5.sp,
+                        lineHeight = 21.sp,
+                        color = LxTextMuted,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                    LxPrimaryButton(
+                        text = "选择其它文件",
+                        onClick = ::pickFile,
+                        modifier = Modifier.padding(top = 18.dp),
+                    )
+                }
+                preview == null -> ImportIntro(
+                    onPick = ::pickFile,
                 )
-                Text(
-                    text = importState.parseError.orEmpty(),
-                    fontSize = 12.5.sp,
-                    lineHeight = 21.sp,
-                    color = LxTextMuted,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-                LxPrimaryButton(
-                    text = "选择其它文件",
-                    onClick = ::pickFile,
-                    modifier = Modifier.padding(top = 18.dp),
+                preview.valid.isEmpty() && preview.rejected.isEmpty() -> Box(
+                    modifier = Modifier.fillMaxSize().padding(24.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LxEmptyState(
+                        title = "文件里没有模板",
+                        body = "确认这是本应用导出的 JSON，或换一个文件试试。",
+                    )
+                }
+                else -> ImportPreviewContent(
+                    preview = preview,
+                    decisions = importState.decisions,
+                    isImporting = importState.isImporting,
+                    onChoose = viewModel::setConflictChoice,
+                    onPickAnother = ::pickFile,
+                    onConfirm = viewModel::confirmImport,
                 )
             }
-            preview == null -> ImportIntro(
-                onPick = ::pickFile,
-                modifier = Modifier.padding(padding),
-            )
-            preview.valid.isEmpty() && preview.rejected.isEmpty() -> Box(
-                modifier = Modifier.padding(padding).fillMaxSize().padding(24.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                LxEmptyState(
-                    title = "文件里没有模板",
-                    body = "确认这是本应用导出的 JSON，或换一个文件试试。",
-                )
+        }
+        if (!inDetailPane && isWide) {
+            LxContentContainer(modifier = Modifier.padding(padding)) {
+                body()
             }
-            else -> ImportPreviewContent(
-                preview = preview,
-                decisions = importState.decisions,
-                isImporting = importState.isImporting,
-                onChoose = viewModel::setConflictChoice,
-                onPickAnother = ::pickFile,
-                onConfirm = viewModel::confirmImport,
-                modifier = Modifier.padding(padding),
-            )
+        } else {
+            Box(modifier = Modifier.padding(padding)) {
+                body()
+            }
         }
     }
 }

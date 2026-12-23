@@ -3,6 +3,7 @@ package com.lightxin.feature.running.ui
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -31,10 +32,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.lightxin.core.designsystem.component.LocalInDetailPane
+import com.lightxin.core.designsystem.component.LocalLxWindowWidthClass
 import com.lightxin.core.designsystem.component.LxBottomSheet
 import com.lightxin.core.designsystem.component.LxCallout
 import com.lightxin.core.designsystem.component.LxConfirmSheet
 import com.lightxin.core.designsystem.component.LxActionRow
+import com.lightxin.core.designsystem.component.LxContentContainer
 import com.lightxin.core.designsystem.component.LxGroupCard
 import com.lightxin.core.designsystem.component.LxGroupDivider
 import com.lightxin.core.designsystem.component.LxEmptyState
@@ -46,9 +50,11 @@ import com.lightxin.core.designsystem.component.LxPanel
 import com.lightxin.core.designsystem.component.LxPrimaryButton
 import com.lightxin.core.designsystem.component.LxTextAction
 import com.lightxin.core.designsystem.component.LxTone
+import com.lightxin.core.designsystem.component.LxWindowWidthClass
 import com.lightxin.core.designsystem.component.lxHeaderCollapsed
+import com.lightxin.core.designsystem.component.lxScreenContainerColor
+import com.lightxin.core.designsystem.component.lxScreenWindowInsets
 import com.lightxin.core.designsystem.theme.LxAccentText
-import com.lightxin.core.designsystem.theme.LxCanvas
 import com.lightxin.core.designsystem.theme.LxDanger
 import com.lightxin.core.designsystem.theme.LxText
 import com.lightxin.core.designsystem.theme.LxTextMuted
@@ -66,6 +72,8 @@ fun RouteTemplateDetailScreen(
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     val template = uiState.templates.firstOrNull { it.id == templateId }
+    val inDetailPane = LocalInDetailPane.current
+    val isWide = LocalLxWindowWidthClass.current != LxWindowWidthClass.Compact
 
     var renameVisible by remember { mutableStateOf(false) }
     var renameInput by remember { mutableStateOf("") }
@@ -75,7 +83,8 @@ fun RouteTemplateDetailScreen(
 
     Scaffold(
         modifier = modifier,
-        containerColor = LxCanvas,
+        containerColor = lxScreenContainerColor(),
+        contentWindowInsets = lxScreenWindowInsets(),
         topBar = {
             LxNavBar(
                 onBack = onBack,
@@ -97,11 +106,12 @@ fun RouteTemplateDetailScreen(
             return@Scaffold
         }
 
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.padding(padding).fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 2.dp),
-        ) {
+        val listContent: @Composable () -> Unit = {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 2.dp),
+            ) {
             item {
                 LxPageHeader(title = template.name)
                 if (template.isDefault) {
@@ -221,6 +231,16 @@ fun RouteTemplateDetailScreen(
                     LxTextAction(text = "删除模板", onClick = { deleteVisible = true }, color = LxDanger)
                 }
                 Spacer(Modifier.height(28.dp))
+            }
+        }
+        }
+        if (!inDetailPane && isWide) {
+            LxContentContainer(modifier = Modifier.padding(padding)) {
+                listContent()
+            }
+        } else {
+            Box(modifier = Modifier.padding(padding)) {
+                listContent()
             }
         }
     }

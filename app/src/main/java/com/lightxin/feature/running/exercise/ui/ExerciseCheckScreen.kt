@@ -46,14 +46,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.lightxin.core.designsystem.component.LocalInDetailPane
+import com.lightxin.core.designsystem.component.LocalLxWindowWidthClass
+import com.lightxin.core.designsystem.component.LxContentContainer
 import com.lightxin.core.designsystem.component.LxGhostButton
 import com.lightxin.core.designsystem.component.LxInlineErrorCard
 import com.lightxin.core.designsystem.component.LxNavBar
 import com.lightxin.core.designsystem.component.LxPageHeader
 import com.lightxin.core.designsystem.component.LxPrimaryButton
 import com.lightxin.core.designsystem.component.LxSkeletonBlock
+import com.lightxin.core.designsystem.component.LxWindowWidthClass
+import com.lightxin.core.designsystem.component.lxScreenContainerColor
+import com.lightxin.core.designsystem.component.lxScreenWindowInsets
 import com.lightxin.core.designsystem.theme.LxAccent
-import com.lightxin.core.designsystem.theme.LxCanvas
 import com.lightxin.core.designsystem.theme.LxMotion
 import com.lightxin.core.designsystem.theme.LxRadiusLg
 import com.lightxin.core.designsystem.theme.LxSage
@@ -67,11 +72,21 @@ import kotlinx.coroutines.withContext
 fun ExerciseCheckScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    autoId: String? = null,
+    memberId: String? = null,
     onCheckSuccess: () -> Unit = {},
     viewModel: ExerciseCheckViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
+    val inDetailPane = LocalInDetailPane.current
+    val isWide = LocalLxWindowWidthClass.current != LxWindowWidthClass.Compact
+
+    LaunchedEffect(autoId, memberId) {
+        if (!autoId.isNullOrBlank() && !memberId.isNullOrBlank()) {
+            viewModel.load(autoId, memberId)
+        }
+    }
 
     // 打卡成功时通知上一页（俱乐部详情）刷新记录
     LaunchedEffect(uiState.phase) {
@@ -100,15 +115,22 @@ fun ExerciseCheckScreen(
 
     Scaffold(
         modifier = modifier,
-        containerColor = LxCanvas,
-        topBar = { LxNavBar(onBack = onBack, title = "锻炼考勤") },
+        containerColor = lxScreenContainerColor(),
+        contentWindowInsets = lxScreenWindowInsets(),
+        topBar = {
+            LxNavBar(
+                onBack = onBack,
+                title = "锻炼考勤",
+                showBackInDetailPane = true,
+            )
+        },
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(horizontal = 24.dp),
-        ) {
+        val body: @Composable () -> Unit = {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 24.dp),
+            ) {
             LxPageHeader(
                 title = "锻炼考勤",
                 subtitle = "签到与签退共用此码，由打卡机自动识别",
@@ -251,6 +273,16 @@ fun ExerciseCheckScreen(
                         )
                     }
                 }
+            }
+            }
+        }
+        if (!inDetailPane && isWide) {
+            LxContentContainer(modifier = Modifier.padding(padding)) {
+                body()
+            }
+        } else {
+            Box(modifier = Modifier.padding(padding)) {
+                body()
             }
         }
     }
