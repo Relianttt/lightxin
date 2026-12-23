@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -56,11 +57,13 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.lightxin.core.designsystem.component.LocalLxWindowWidthClass
 import com.lightxin.core.designsystem.component.LxButton
 import com.lightxin.core.designsystem.component.LxCard
 import com.lightxin.core.designsystem.component.LxIconButton
 import com.lightxin.core.designsystem.component.LxProgressIndicator
 import com.lightxin.core.designsystem.component.LxTextField
+import com.lightxin.core.designsystem.component.LxWindowWidthClass
 import com.lightxin.core.designsystem.theme.LxCardBorder
 import com.lightxin.core.designsystem.theme.LxCream
 import com.lightxin.core.designsystem.theme.LxInk
@@ -76,6 +79,7 @@ fun LoginScreen(
     val uiState by viewModel.uiState.collectAsState()
     val focusManager = LocalFocusManager.current
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
+    val isWide = LocalLxWindowWidthClass.current != LxWindowWidthClass.Compact
 
     LaunchedEffect(uiState.loginSuccess) {
         if (uiState.loginSuccess) onLoginSuccess()
@@ -93,22 +97,30 @@ fun LoginScreen(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // 顶部插画框：cream 底 + 暖色细边框 + RLg 圆角，与下方表单左右对齐
-            Box(
-                modifier = Modifier
-                    .padding(top = 28.dp, start = 28.dp, end = 28.dp)
-                    .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.medium) // RLg
-                    .background(LxCream)
-                    .border(BorderStroke(1.dp, LxCardBorder), MaterialTheme.shapes.medium),
+            Column(
+                modifier = if (isWide) {
+                    Modifier.widthIn(max = 520.dp).fillMaxWidth()
+                } else {
+                    Modifier.fillMaxWidth()
+                },
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                LoginIllustration()
-            }
+                // 顶部插画框：cream 底 + 暖色细边框 + RLg 圆角，与下方表单左右对齐
+                Box(
+                    modifier = Modifier
+                        .padding(top = 28.dp, start = 28.dp, end = 28.dp)
+                        .fillMaxWidth()
+                        .clip(MaterialTheme.shapes.medium) // RLg
+                        .background(LxCream)
+                        .border(BorderStroke(1.dp, LxCardBorder), MaterialTheme.shapes.medium),
+                ) {
+                    LoginIllustration()
+                }
 
-            Spacer(modifier = Modifier.height(38.dp))
+                Spacer(modifier = Modifier.height(38.dp))
 
-            // 表单卡
-            LxCard(modifier = Modifier.padding(horizontal = 28.dp)) {
+                // 表单卡
+                LxCard(modifier = Modifier.padding(horizontal = 28.dp)) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -206,7 +218,8 @@ fun LoginScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(32.dp))
+                Spacer(modifier = Modifier.height(32.dp))
+            }
         }
     }
 }

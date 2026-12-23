@@ -21,12 +21,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.lightxin.core.designsystem.component.LocalLxWindowWidthClass
 import com.lightxin.core.designsystem.component.LxButton
 import com.lightxin.core.designsystem.component.LxCard
+import com.lightxin.core.designsystem.component.LxContentContainer
 import com.lightxin.core.designsystem.component.LxDetailRow
 import com.lightxin.core.designsystem.component.LxEmpty
 import com.lightxin.core.designsystem.component.LxOutlinedButton
 import com.lightxin.core.designsystem.component.LxTopBar
+import com.lightxin.core.designsystem.component.LxWindowWidthClass
 import com.lightxin.feature.running.domain.RunningResult
 
 @Composable
@@ -39,6 +42,7 @@ fun RunningResultScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val result = uiState.lastResult
+    val isWide = LocalLxWindowWidthClass.current != LxWindowWidthClass.Compact
 
     Scaffold(
         modifier = modifier,
@@ -53,40 +57,47 @@ fun RunningResultScreen(
             return@Scaffold
         }
 
-        LazyColumn(
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            item { ResultStatusCard(result) }
-            if (result.points.size >= 2) {
-                item {
-                    LxCard {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(180.dp)
-                                .padding(16.dp),
-                        ) {
-                            TrackCanvas(points = result.points, modifier = Modifier.fillMaxSize())
+        val listContent: @Composable (Modifier) -> Unit = { listModifier ->
+            LazyColumn(
+                modifier = listModifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                item { ResultStatusCard(result) }
+                if (result.points.size >= 2) {
+                    item {
+                        LxCard {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(180.dp)
+                                    .padding(16.dp),
+                            ) {
+                                TrackCanvas(points = result.points, modifier = Modifier.fillMaxSize())
+                            }
                         }
                     }
                 }
+                item { ResultMetricsCard(result) }
+                item {
+                    LxButton(
+                        text = "返回跑步首页",
+                        onClick = onBackToRunning,
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    LxOutlinedButton(
+                        text = "返回首页",
+                        onClick = onBackToHome,
+                    )
+                }
             }
-            item { ResultMetricsCard(result) }
-            item {
-                LxButton(
-                    text = "返回跑步首页",
-                    onClick = onBackToRunning,
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                LxOutlinedButton(
-                    text = "返回首页",
-                    onClick = onBackToHome,
-                )
+        }
+        if (isWide) {
+            LxContentContainer(maxWidth = 640.dp, modifier = Modifier.padding(padding)) {
+                listContent(Modifier)
             }
+        } else {
+            listContent(Modifier.padding(padding))
         }
     }
 }

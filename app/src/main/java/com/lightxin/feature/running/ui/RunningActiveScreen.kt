@@ -30,12 +30,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.lightxin.core.designsystem.component.LocalLxWindowWidthClass
 import com.lightxin.core.designsystem.component.LxButton
 import com.lightxin.core.designsystem.component.LxCard
+import com.lightxin.core.designsystem.component.LxContentContainer
 import com.lightxin.core.designsystem.component.LxEmpty
 import com.lightxin.core.designsystem.component.LxLoading
 import com.lightxin.core.designsystem.component.LxOutlinedButton
 import com.lightxin.core.designsystem.component.LxTopBar
+import com.lightxin.core.designsystem.component.LxWindowWidthClass
 import com.lightxin.core.designsystem.theme.LxTextMuted
 import com.lightxin.feature.running.domain.RunningTrackerState
 import com.lightxin.feature.running.service.RunTrackingService
@@ -53,6 +56,7 @@ fun RunningActiveScreen(
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val isWide = LocalLxWindowWidthClass.current != LxWindowWidthClass.Compact
 
     LaunchedEffect(uiState.shouldNavigateToResult) {
         if (uiState.shouldNavigateToResult) {
@@ -72,21 +76,32 @@ fun RunningActiveScreen(
                 message = "当前没有进行中的跑步会话",
                 modifier = Modifier.padding(padding),
             )
-            else -> RunningActiveContent(
-                trackerState = uiState.trackerState,
-                modifier = Modifier.padding(padding),
-                onFinish = {
-                    scope.launch {
-                        RunTrackingService.stop(context)
-                        viewModel.finishRealRun()
+            else -> {
+                val content: @Composable (Modifier) -> Unit = { contentModifier ->
+                    RunningActiveContent(
+                        trackerState = uiState.trackerState,
+                        modifier = contentModifier,
+                        onFinish = {
+                            scope.launch {
+                                RunTrackingService.stop(context)
+                                viewModel.finishRealRun()
+                            }
+                        },
+                        onCancel = {
+                            RunTrackingService.cancel(context)
+                            viewModel.abandonRealRun()
+                            onBack()
+                        },
+                    )
+                }
+                if (isWide) {
+                    LxContentContainer(maxWidth = 640.dp, modifier = Modifier.padding(padding)) {
+                        content(Modifier)
                     }
-                },
-                onCancel = {
-                    RunTrackingService.cancel(context)
-                    viewModel.abandonRealRun()
-                    onBack()
-                },
-            )
+                } else {
+                    content(Modifier.padding(padding))
+                }
+            }
         }
     }
 }

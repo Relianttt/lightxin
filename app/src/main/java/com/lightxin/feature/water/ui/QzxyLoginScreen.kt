@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -53,7 +54,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lightxin.core.designsystem.component.LocalLxWindowWidthClass
 import com.lightxin.core.designsystem.component.LxBottomBar
+import com.lightxin.core.designsystem.component.LxContentContainer
 import com.lightxin.core.designsystem.component.LxFilterTabs
 import com.lightxin.core.designsystem.component.LxIconButton
 import com.lightxin.core.designsystem.component.LxNavBar
@@ -61,6 +64,7 @@ import com.lightxin.core.designsystem.component.LxPageHeader
 import com.lightxin.core.designsystem.component.LxPrimaryButton
 import com.lightxin.core.designsystem.component.LxTabItem
 import com.lightxin.core.designsystem.component.LxTextField
+import com.lightxin.core.designsystem.component.LxWindowWidthClass
 import com.lightxin.core.designsystem.component.lxHeaderCollapsed
 import com.lightxin.core.designsystem.theme.LxAccent
 import com.lightxin.core.designsystem.theme.LxAccentText
@@ -99,6 +103,7 @@ fun QzxyLoginScreen(
     }
 
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
+    val isWide = LocalLxWindowWidthClass.current != LxWindowWidthClass.Compact
 
     val submit = {
         if (uiState.canSubmit && !uiState.loading) viewModel.login()
@@ -116,25 +121,40 @@ fun QzxyLoginScreen(
         },
         bottomBar = {
             LxBottomBar(Modifier.imePadding()) {
-                LxPrimaryButton(
-                    text = if (uiState.loading) "登录中…" else "登录",
-                    onClick = submit,
-                    enabled = uiState.canSubmit && !uiState.loading,
-                )
+                if (isWide) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        LxPrimaryButton(
+                            text = if (uiState.loading) "登录中…" else "登录",
+                            onClick = submit,
+                            enabled = uiState.canSubmit && !uiState.loading,
+                            modifier = Modifier.widthIn(max = 472.dp),
+                        )
+                    }
+                } else {
+                    LxPrimaryButton(
+                        text = if (uiState.loading) "登录中…" else "登录",
+                        onClick = submit,
+                        enabled = uiState.canSubmit && !uiState.loading,
+                    )
+                }
             }
         },
         snackbarHost = { LxSnackbarHost(snackbarHostState) },
     ) { padding ->
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = 24.dp,
-                end = 24.dp,
-                top = padding.calculateTopPadding(),
-                bottom = padding.calculateBottomPadding(),
-            ),
-        ) {
+        val listContent: @Composable () -> Unit = {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 24.dp,
+                    end = 24.dp,
+                    top = padding.calculateTopPadding(),
+                    bottom = padding.calculateBottomPadding(),
+                ),
+            ) {
             item(key = "header") {
                 LxPageHeader(title = "登录趣智校园")
                 Spacer(Modifier.height(20.dp))
@@ -235,6 +255,14 @@ fun QzxyLoginScreen(
                     }
                 }
             }
+        }
+        }
+        if (isWide) {
+            LxContentContainer(maxWidth = 520.dp) {
+                listContent()
+            }
+        } else {
+            listContent()
         }
     }
 }

@@ -29,12 +29,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.lightxin.core.designsystem.component.LocalLxWindowWidthClass
 import com.lightxin.core.designsystem.component.LxDialog
 import com.lightxin.core.designsystem.component.LxButton
 import com.lightxin.core.designsystem.component.LxCard
 import com.lightxin.core.designsystem.component.LxChoiceChip
+import com.lightxin.core.designsystem.component.LxContentContainer
 import com.lightxin.core.designsystem.component.LxTextField
 import com.lightxin.core.designsystem.component.LxTopBar
+import com.lightxin.core.designsystem.component.LxWindowWidthClass
 import com.lightxin.core.designsystem.theme.LxHairline
 import com.lightxin.core.designsystem.theme.LxInk
 import com.lightxin.core.designsystem.theme.LxTint
@@ -55,6 +58,7 @@ fun RunningSimScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val scope = rememberCoroutineScope()
+    val isWide = LocalLxWindowWidthClass.current != LxWindowWidthClass.Compact
     uiState.simulationWarning?.let { warning ->
         LxDialog(
             title = "路线模板质量提示",
@@ -78,13 +82,12 @@ fun RunningSimScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = { LxTopBar(title = "模拟提交", onBack = onBack) },
     ) { padding ->
-        LazyColumn(
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
+        val listContent: @Composable (Modifier) -> Unit = { listModifier ->
+            LazyColumn(
+                modifier = listModifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
             item {
                 Text(
                     text = "生成一条合理的校园轨迹后直接上传。",
@@ -265,6 +268,14 @@ fun RunningSimScreen(
                     enabled = !uiState.isSubmittingSimulation,
                 )
             }
+        }
+        }
+        if (isWide) {
+            LxContentContainer(maxWidth = 640.dp, modifier = Modifier.padding(padding)) {
+                listContent(Modifier)
+            }
+        } else {
+            listContent(Modifier.padding(padding))
         }
     }
 }
