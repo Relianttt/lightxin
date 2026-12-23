@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Grading
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
@@ -55,6 +56,10 @@ fun ExamScreen(
     }
     val listState = rememberLazyListState()
     var showTerms by remember { mutableStateOf(false) }
+    val widthClass = LocalLxWindowWidthClass.current
+    val supportsTwoPane = widthClass.supportsTwoPane
+    val isMedium = widthClass == LxWindowWidthClass.Medium
+    var showElectiveInPane by rememberSaveable { mutableStateOf(false) }
     var staggerDone by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(state.scores.isNotEmpty()) {
         if (state.scores.isNotEmpty() && !staggerDone) {
@@ -67,78 +72,120 @@ fun ExamScreen(
     val termOptions = remember(state.schoolYears) { examTermOptions(state.schoolYears)}
     val yearLabel = state.schoolYears.find { it.value == state.selectedYear }?.display ?: state.selectedYear
     val semesterLabel = semesters.find { it.first == state.selectedSemester }?.second.orEmpty()
-    Scaffold(
-        modifier = modifier,
-        containerColor = LxCanvas,
-        topBar = { LxNavBar(onBack = onBack, title = "考试成绩", collapsed = listState.lxHeaderCollapsed()) },
-    ) { padding ->
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.padding(padding).fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 32.dp),
-        ) {
-            item("header") { LxPageHeader("考试成绩", modifier = Modifier.padding(horizontal = 24.dp)) }
-            if (state.selectedYear.isNotBlank()) {
-                item("term") {
-                    Row(
-                        modifier = Modifier.padding(start = 24.dp, top = 14.dp)
-                            .height(36.dp).clip(RoundedCornerShape(LxRadiusSm))
-                            .background(LxTint).lxPressable(onClick = { showTerms = true })
-                            .padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("$yearLabel $semesterLabel", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = LxText)
-                        Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.padding(start = 6.dp).size(18.dp), tint = LxTextMuted)
-                    }
-                }
-            }
-            when {
-                state.isLoading || state.isScoresLoading -> item("loading") { LxLoading() }
-                state.error != null -> item("error") {
-                    LxErrorState(state.error!!, viewModel::retry, Modifier.padding(top = 24.dp))
-                }
-                else -> {
-                    item("hero") { ExamHero(state.scores) }
-                    item("elective_entry") {
-                        ElectiveEntryCard(
-                            summary = state.electiveSummary,
-                            onClick = onOpenElectiveCredits,
-                        )
-                    }
-                    if (state.scores.isEmpty()) {
-                        item("empty") {
-                            Text(
-                                "该学期暂无成绩记录",
-                                fontSize = 13.sp,
-                                color = LxTextMuted,
-                                modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp),
-                            )
-                        }
-                    } else {
-                        item("section") {
-                            LxSectionLabel("成绩记录 · ${state.scores.size}", Modifier.padding(start = 24.dp, end = 24.dp, top = 26.dp, bottom = 4.dp))
-                        }
-                        item("scores_group") {
-                            LxGroupCard(
-                                modifier = Modifier
-                                    .padding(horizontal = 20.dp, vertical = 6.dp)
-                                    .animateItem(
-                                        fadeInSpec = LxMotion.enter(),
-                                        placementSpec = LxMotion.placement(),
-                                        fadeOutSpec = LxMotion.exit(),
-                                    )
-                                    .lxStaggerEnter(index = 1, play = playStagger),
+
+    val leftScaffold: @Composable (Modifier) -> Unit = { scaffoldModifier ->
+        Scaffold(
+            modifier = scaffoldModifier,
+            containerColor = LxCanvas,
+            topBar = {
+                LxNavBar(
+                    onBack = onBack,
+                    backLabel = if (supportsTwoPane) "更多功能" else null,
+                    title = "考试成绩",
+                    collapsed = listState.lxHeaderCollapsed(),
+                )
+            },
+        ) { padding ->
+            val listContent: @Composable () -> Unit = {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = 32.dp),
+                ) {
+                    item("header") { LxPageHeader("考试成绩", modifier = Modifier.padding(horizontal = 24.dp)) }
+                    if (state.selectedYear.isNotBlank()) {
+                        item("term") {
+                            Row(
+                                modifier = Modifier.padding(start = 24.dp, top = 14.dp)
+                                    .height(36.dp).clip(RoundedCornerShape(LxRadiusSm))
+                                    .background(LxTint).lxPressable(onClick = { showTerms = true })
+                                    .padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                state.scores.forEachIndexed { index, score ->
-                                    if (index > 0) LxGroupDivider(startIndent = 16.dp)
-                                    ScoreRow(score = score)
+                                Text("$yearLabel $semesterLabel", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = LxText)
+                                Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.padding(start = 6.dp).size(18.dp), tint = LxTextMuted)
+                            }
+                        }
+                    }
+                    when {
+                        state.isLoading || state.isScoresLoading -> item("loading") { LxLoading() }
+                        state.error != null -> item("error") {
+                            LxErrorState(state.error!!, viewModel::retry, Modifier.padding(top = 24.dp))
+                        }
+                        else -> {
+                            item("hero") { ExamHero(state.scores) }
+                            item("elective_entry") {
+                                ElectiveEntryCard(
+                                    summary = state.electiveSummary,
+                                    selected = supportsTwoPane && showElectiveInPane,
+                                    onClick = {
+                                        if (supportsTwoPane) showElectiveInPane = true
+                                        else onOpenElectiveCredits()
+                                    },
+                                )
+                            }
+                            if (state.scores.isEmpty()) {
+                                item("empty") {
+                                    Text(
+                                        "该学期暂无成绩记录",
+                                        fontSize = 13.sp,
+                                        color = LxTextMuted,
+                                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp),
+                                    )
+                                }
+                            } else {
+                                item("section") {
+                                    LxSectionLabel("成绩记录 · ${state.scores.size}", Modifier.padding(start = 24.dp, end = 24.dp, top = 26.dp, bottom = 4.dp))
+                                }
+                                item("scores_group") {
+                                    LxGroupCard(
+                                        modifier = Modifier
+                                            .padding(horizontal = 20.dp, vertical = 6.dp)
+                                            .animateItem(
+                                                fadeInSpec = LxMotion.enter(),
+                                                placementSpec = LxMotion.placement(),
+                                                fadeOutSpec = LxMotion.exit(),
+                                            )
+                                            .lxStaggerEnter(index = 1, play = playStagger),
+                                    ) {
+                                        state.scores.forEachIndexed { index, score ->
+                                            if (index > 0) LxGroupDivider(startIndent = 16.dp)
+                                            ScoreRow(score = score)
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
+            if (isMedium) {
+                LxContentContainer(modifier = Modifier.padding(padding)) { listContent() }
+            } else {
+                Box(modifier = Modifier.padding(padding).fillMaxSize()) { listContent() }
+            }
         }
+    }
+
+    if (supportsTwoPane) {
+        LxTwoPaneScaffold(
+            paneKey = showElectiveInPane,
+            leftPane = { leftScaffold(Modifier) },
+            rightPane = { showing ->
+                if (showing) {
+                    ElectiveCreditsScreen(onBack = { showElectiveInPane = false })
+                } else {
+                    LxPaneEmptyState(
+                        icon = Icons.Outlined.Grading,
+                        title = "选择公选课学分",
+                        subtitle = "点击左侧公选课入口，在此查看毕业学分进度与选课推荐",
+                    )
+                }
+            },
+            modifier = modifier,
+        )
+    } else {
+        leftScaffold(modifier)
     }
     if (showTerms) {
         LxOptionSheet(
@@ -185,6 +232,7 @@ private fun ExamStat(value: String, label: String, modifier: Modifier) {
 private fun ElectiveEntryCard(
     summary: ElectiveSummary?,
     onClick: () -> Unit,
+    selected: Boolean = false,
 ) {
     val progress = summary?.let { (it.totalCredits / it.totalRequired).toFloat().coerceIn(0f, 1f) } ?: 0f
     val subText = when {
@@ -201,6 +249,7 @@ private fun ElectiveEntryCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .lxPaneSelectedBackground(selected)
                 .lxPressable(onClick = onClick)
                 .padding(horizontal = 16.dp, vertical = 15.dp),
             verticalAlignment = Alignment.CenterVertically,

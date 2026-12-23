@@ -54,9 +54,13 @@ fun ElectiveCreditsScreen(
         }
     }
 
+    val inDetailPane = LocalInDetailPane.current
+    val isWide = LocalLxWindowWidthClass.current != LxWindowWidthClass.Compact
+
     Scaffold(
         modifier = modifier,
-        containerColor = LxCanvas,
+        containerColor = lxScreenContainerColor(),
+        contentWindowInsets = lxScreenWindowInsets(),
         topBar = {
             LxNavBar(
                 onBack = onBack,
@@ -71,6 +75,7 @@ fun ElectiveCreditsScreen(
             state = rememberLxPullToRefreshState(),
             modifier = Modifier.padding(padding).fillMaxSize(),
         ) {
+            val listContent: @Composable () -> Unit = {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
@@ -161,6 +166,12 @@ fun ElectiveCreditsScreen(
                         }
                     }
                 }
+            }
+            }
+            if (!inDetailPane && isWide) {
+                LxContentContainer { listContent() }
+            } else {
+                listContent()
             }
         }
     }
