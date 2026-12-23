@@ -1,8 +1,6 @@
 # 实习签到定位与提交流程
 
-本文只描述地址选择、坐标处理和签到提交的核心逻辑，不包含部署脚本、服务地址或任何真实凭据。
-
-可运行参考实现见 [internship_checkin_reference.py](./internship_checkin_reference.py)。该实现使用 Python 存放，是为了尽量贴近整理时的客户端逻辑；其中距离公式、阈值判断和请求字段可直接迁移到 Kotlin。
+本文只描述地址选择、坐标处理和签到提交的核心逻辑，不包含部署脚本、服务地址或任何真实凭据；接口字段定义见 [internship-checkin-api.md](./internship-checkin-api.md)。
 
 ## 1. 数据流
 
@@ -107,7 +105,7 @@ POST ${IMS_BASE}/signMobile/saveSign.do
 Content-Type: application/x-www-form-urlencoded
 ```
 
-身份字段由宿主应用注入，参考实现不保存 Token：
+身份字段由宿主应用注入：
 
 ```text
 userCode
@@ -130,20 +128,20 @@ signDate         可选
 doc              可选
 ```
 
-坐标应使用普通十进制字符串，不使用科学计数法。参考实现最多保留 8 位小数并去掉末尾的零。
+坐标应使用普通十进制字符串，不使用科学计数法，建议最多保留 8 位小数并去掉末尾的零。
 
 提交结果以响应中的 `flag` 为准，但还应再次查询签到报告确认最终记录状态。不要把 HTTP 200 等同于业务成功。
 
 ## 6. 最小适配步骤
 
 1. 由宿主应用注入 `${IMS_BASE}`；不要把真实服务地址写进公共仓库。
-2. 由登录模块提供 `access_token`、`userCode`、`userName` 和 `userType`；参考模块不接收账号密码。
+2. 由登录模块提供 `access_token`、`userCode`、`userName` 和 `userType`。
 3. 实现两个网络调用：
    - `POST ${IMS_BASE}/signMobile/querySignAdress.do`
    - `POST ${IMS_BASE}/signMobile/saveSign.do`
-4. 用 `parse_official_points` 解析官方签到点，用 `merge_candidates` 合并地图候选。
-5. 用户选择候选后调用 `plan_checkin`，得到最终坐标和 `snapped` 标记。
-6. 调用 `build_save_sign_fields` 或 `submit_candidate` 提交，并记录 `snapped` 与最近官方点距离，便于排查。
+4. 解析官方签到点，并与地图候选合并、去重、排序。
+5. 用户选择候选后计算到第一个官方点的 Haversine 距离，按阈值决定是否吸附。
+6. 构造 `saveSign.do` 表单提交，并记录 `snapped` 与距离便于排查。
 
 ## 7. 边界与隐私
 
