@@ -41,8 +41,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil3.compose.AsyncImage
+import com.lightxin.core.designsystem.component.LocalInDetailPane
+import com.lightxin.core.designsystem.component.LocalLxWindowWidthClass
 import com.lightxin.core.designsystem.component.LxCallout
 import com.lightxin.core.designsystem.component.LxConfirmSheet
+import com.lightxin.core.designsystem.component.LxContentContainer
 import com.lightxin.core.designsystem.component.LxErrorState
 import com.lightxin.core.designsystem.component.LxGhostButton
 import com.lightxin.core.designsystem.component.LxMetaGrid
@@ -51,7 +54,10 @@ import com.lightxin.core.designsystem.component.LxPageHeader
 import com.lightxin.core.designsystem.component.LxSectionLabel
 import com.lightxin.core.designsystem.component.LxSkeletonList
 import com.lightxin.core.designsystem.component.LxTone
+import com.lightxin.core.designsystem.component.LxWindowWidthClass
 import com.lightxin.core.designsystem.component.lxHeaderCollapsed
+import com.lightxin.core.designsystem.component.lxScreenContainerColor
+import com.lightxin.core.designsystem.component.lxScreenWindowInsets
 import com.lightxin.core.designsystem.component.lxSharedBounds
 import com.lightxin.core.designsystem.theme.LxAccent
 import com.lightxin.core.designsystem.theme.LxCanvas
@@ -98,10 +104,13 @@ fun RepairDetailScreen(
     val canWithdraw = detail != null && !detail.completed && (detail.dqzt == "1" || detail.dqzt == "9")
     val listState = rememberLazyListState()
     val collapsed = listState.lxHeaderCollapsed()
+    val inDetailPane = LocalInDetailPane.current
+    val isWide = LocalLxWindowWidthClass.current != LxWindowWidthClass.Compact
 
     Scaffold(
         modifier = modifier,
-        containerColor = LxCanvas,
+        containerColor = lxScreenContainerColor(),
+        contentWindowInsets = lxScreenWindowInsets(),
         topBar = {
             LxNavBar(
                 onBack = onBack,
@@ -111,24 +120,31 @@ fun RepairDetailScreen(
         },
         snackbarHost = { LxSnackbarHost(snackbarHostState) },
     ) { padding ->
-        when {
-            uiState.isLoading -> LxSkeletonList(count = 5, modifier = Modifier.padding(padding))
-            uiState.error != null -> Box(
-                modifier = Modifier.padding(padding).fillMaxSize().padding(24.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                LxErrorState(message = uiState.error.orEmpty(), onRetry = viewModel::retry)
+        val content: @Composable () -> Unit = {
+            when {
+                uiState.isLoading -> LxSkeletonList(count = 5)
+                uiState.error != null -> Box(
+                    modifier = Modifier.fillMaxSize().padding(24.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LxErrorState(message = uiState.error.orEmpty(), onRetry = viewModel::retry)
+                }
+                detail != null -> RepairDetailContent(
+                    detail = detail,
+                    padding = PaddingValues(0.dp),
+                    listState = listState,
+                    canWithdraw = canWithdraw,
+                    isWorking = uiState.isWorking,
+                    onWithdraw = { withdrawVisible = true },
+                    sharedTransitionScope = if (inDetailPane) null else sharedTransitionScope,
+                    animatedVisibilityScope = if (inDetailPane) null else animatedVisibilityScope,
+                )
             }
-            detail != null -> RepairDetailContent(
-                detail = detail,
-                padding = padding,
-                listState = listState,
-                canWithdraw = canWithdraw,
-                isWorking = uiState.isWorking,
-                onWithdraw = { withdrawVisible = true },
-                sharedTransitionScope = sharedTransitionScope,
-                animatedVisibilityScope = animatedVisibilityScope,
-            )
+        }
+        if (!inDetailPane && isWide) {
+            LxContentContainer(modifier = Modifier.padding(padding)) { content() }
+        } else {
+            Box(modifier = Modifier.padding(padding).fillMaxSize()) { content() }
         }
     }
 

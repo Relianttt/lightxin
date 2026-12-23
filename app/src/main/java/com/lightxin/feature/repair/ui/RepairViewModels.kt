@@ -13,6 +13,7 @@ import com.lightxin.feature.repair.domain.RepairDraft
 import com.lightxin.feature.repair.domain.RepairNode
 import com.lightxin.feature.repair.domain.RepairSubmitBuilder
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -131,13 +132,21 @@ class RepairCreateViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(RepairCreateUiState())
     val uiState: StateFlow<RepairCreateUiState> = _uiState.asStateFlow()
+    private var loadJob: Job? = null
 
     init {
         load()
     }
 
+    fun resetForNewSession() {
+        loadJob?.cancel()
+        _uiState.value = RepairCreateUiState()
+        load()
+    }
+
     fun load() {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, loadError = null) }
             val addresses = repository.addressNodes()
             val types = repository.typeNodes()

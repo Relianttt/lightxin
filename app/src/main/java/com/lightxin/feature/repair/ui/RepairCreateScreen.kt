@@ -58,6 +58,9 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil3.compose.AsyncImage
+import com.lightxin.core.designsystem.component.LocalInDetailPane
+import com.lightxin.core.designsystem.component.LocalLxWindowWidthClass
+import com.lightxin.core.designsystem.component.LxContentContainer
 import com.lightxin.core.designsystem.component.LxErrorState
 import com.lightxin.core.designsystem.component.LxChoiceGroup
 import com.lightxin.core.designsystem.component.LxField
@@ -72,7 +75,10 @@ import com.lightxin.core.designsystem.component.LxPrimaryButton
 import com.lightxin.core.designsystem.component.LxSelectRow
 import com.lightxin.core.designsystem.component.LxSkeletonList
 import com.lightxin.core.designsystem.component.LxTextArea
+import com.lightxin.core.designsystem.component.LxWindowWidthClass
 import com.lightxin.core.designsystem.component.lxHeaderCollapsed
+import com.lightxin.core.designsystem.component.lxScreenContainerColor
+import com.lightxin.core.designsystem.component.lxScreenWindowInsets
 import com.lightxin.core.designsystem.theme.LxCanvas
 import com.lightxin.core.designsystem.theme.LxDanger
 import com.lightxin.core.designsystem.theme.LxMotion
@@ -92,6 +98,7 @@ fun RepairCreateScreen(
     onBack: () -> Unit,
     onSubmitted: () -> Unit,
     modifier: Modifier = Modifier,
+    sessionKey: Int? = null,
     viewModel: RepairCreateViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -102,6 +109,16 @@ fun RepairCreateScreen(
     var showTypeChildSheet by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val collapsed = listState.lxHeaderCollapsed()
+    val inDetailPane = LocalInDetailPane.current
+    val isWide = LocalLxWindowWidthClass.current != LxWindowWidthClass.Compact
+
+    LaunchedEffect(sessionKey) {
+        if (sessionKey != null) {
+            addressPicker = null
+            showTypeChildSheet = false
+            viewModel.resetForNewSession()
+        }
+    }
 
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
     var pendingCameraFile by remember { mutableStateOf<File?>(null) }
@@ -155,21 +172,38 @@ fun RepairCreateScreen(
 
     Scaffold(
         modifier = modifier,
-        containerColor = LxCanvas,
-        topBar = { LxNavBar(onBack = onBack, title = "新建报修", collapsed = collapsed) },
+        containerColor = lxScreenContainerColor(),
+        contentWindowInsets = lxScreenWindowInsets(),
+        topBar = {
+            LxNavBar(
+                onBack = onBack,
+                backLabel = if (inDetailPane) "关闭" else null,
+                showBackInDetailPane = inDetailPane,
+                title = "新建报修",
+                collapsed = collapsed,
+            )
+        },
         snackbarHost = { LxSnackbarHost(snackbarHostState) },
     ) { padding ->
+        val wrapBody: @Composable (@Composable () -> Unit) -> Unit = { inner ->
+            if (!inDetailPane && isWide) {
+                LxContentContainer(maxWidth = 640.dp, modifier = Modifier.padding(padding)) { inner() }
+            } else {
+                Box(modifier = Modifier.padding(padding).fillMaxSize()) { inner() }
+            }
+        }
+        wrapBody {
         when {
-            uiState.isLoading -> LxSkeletonList(count = 5, modifier = Modifier.padding(padding))
+            uiState.isLoading -> LxSkeletonList(count = 5)
             uiState.loadError != null -> Box(
-                modifier = Modifier.padding(padding).fillMaxSize().padding(24.dp),
+                modifier = Modifier.fillMaxSize().padding(24.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 LxErrorState(message = uiState.loadError.orEmpty(), onRetry = viewModel::load)
             }
             else -> LazyColumn(
                 state = listState,
-                modifier = Modifier.padding(padding).fillMaxSize(),
+                modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 24.dp, vertical = 2.dp),
             ) {
                 item {
@@ -380,6 +414,7 @@ fun RepairCreateScreen(
                     Spacer(Modifier.height(28.dp))
                 }
             }
+        }
         }
     }
 

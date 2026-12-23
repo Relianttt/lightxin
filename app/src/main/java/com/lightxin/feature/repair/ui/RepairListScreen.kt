@@ -1,7 +1,12 @@
 package com.lightxin.feature.repair.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import com.lightxin.core.designsystem.theme.lxPressable
@@ -37,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -51,6 +57,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil3.compose.AsyncImage
+import com.lightxin.core.designsystem.component.LocalLxWindowWidthClass
+import com.lightxin.core.designsystem.component.LxContentContainer
 import com.lightxin.core.designsystem.component.LxEmptyState
 import com.lightxin.core.designsystem.component.LxErrorState
 import com.lightxin.core.designsystem.component.LxFilterTabs
@@ -60,11 +68,15 @@ import com.lightxin.core.designsystem.component.LxGroupDivider
 import com.lightxin.core.designsystem.component.LxMonthHeader
 import com.lightxin.core.designsystem.component.LxNavBar
 import com.lightxin.core.designsystem.component.LxPageHeader
+import com.lightxin.core.designsystem.component.LxPaneEmptyState
 import com.lightxin.core.designsystem.component.LxSkeletonList
 import com.lightxin.core.designsystem.component.ServiceErrorCard
 import com.lightxin.core.designsystem.component.LxStatusLine
 import com.lightxin.core.designsystem.component.LxTabItem
 import com.lightxin.core.designsystem.component.LxTone
+import com.lightxin.core.designsystem.component.LxTwoPaneScaffold
+import com.lightxin.core.designsystem.component.LxWindowWidthClass
+import com.lightxin.core.designsystem.component.lxPaneSelectedBackground
 import com.lightxin.core.designsystem.component.rememberLxPullToRefreshState
 import com.lightxin.core.designsystem.component.rememberLxTabPagerSelection
 import com.lightxin.core.designsystem.component.LxTabPager
@@ -96,8 +108,15 @@ fun RepairListScreen(
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val widthClass = LocalLxWindowWidthClass.current
+    val supportsTwoPane = widthClass.supportsTwoPane
+    val isMedium = widthClass == LxWindowWidthClass.Medium
     val pagerState = rememberLxTabPagerState()
     val selectTab = rememberLxTabPagerSelection(pagerState)
+    var expandedTab by rememberSaveable { mutableIntStateOf(0) }
+    var rightMode by rememberSaveable { mutableStateOf("empty") }
+    var selectedBxdh by rememberSaveable { mutableStateOf<String?>(null) }
+    var createSession by rememberSaveable { mutableIntStateOf(0) }
     val activeListState = rememberLazyListState()
     val allListState = rememberLazyListState()
 
@@ -111,138 +130,134 @@ fun RepairListScreen(
     val active = uiState.items.filter { isRepairActive(it.dqzt) }
     val hideCounts = uiState.error != null && uiState.items.isEmpty()
 
-    Scaffold(
-        modifier = modifier,
-        containerColor = LxCanvas,
-        topBar = {
-            // 标题与 tab 行固定在 pager 外，切页时只有列表内容横向移动。
-            Column(modifier = Modifier.background(LxCanvas)) {
-                LxNavBar(onBack = onBack)
-                LxPageHeader(title = "报修", modifier = Modifier.padding(horizontal = 24.dp))
-                LxFilterTabs(
-                    items = listOf(
-                        LxTabItem("进行中", active.size.takeUnless { hideCounts }),
-                        LxTabItem("全部", uiState.items.size.takeUnless { hideCounts }),
-                    ),
-                    selectedIndex = pagerState.currentPage,
-                    indicatorFraction = pagerState.currentPage + pagerState.currentPageOffsetFraction,
-                    onSelect = selectTab,
-                    modifier = Modifier
-                        .padding(horizontal = 24.dp, vertical = 12.dp)
-                        .wrapContentWidth(Alignment.Start),
+    // 过滤视图联动：切回「进行中」或刷新后，若当前单据不在 active 列表内则自动回落为空态
+    LaunchedEffect(supportsTwoPane, expandedTab, rightMode, selectedBxdh, active, uiState.isLoading) {
+        if (supportsTwoPane && expandedTab == 0 && rightMode == "detail") {
+            val id = selectedBxdh
+            if (id != null && !uiState.isLoading && active.none { it.bxdh == id }) {
+                rightMode = "empty"
+                selectedBxdh = null
+            }
+        }
+    }
+
+    BackHandler(enabled = supportsTwoPane && rightMode == "create") {
+        rightMode = "empty"
+    }
+
+    val pageContent: @Composable (Int) -> Unit = { pageIndex ->
+        val shown = if (pageIndex == 0) active else uiState.items
+        val refreshState = rememberLxPullToRefreshState()
+        var staggerDone by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(shown.isNotEmpty()) {
+            if (shown.isNotEmpty() && !staggerDone) {
+                delay(LxMotion.StaggerWindowMs.toLong())
+                staggerDone = true
+            }
+        }
+        val playStagger = !staggerDone
+        PullToRefreshBox(
+            state = refreshState,
+            indicator = {
+                PullToRefreshDefaults.Indicator(
+                    state = refreshState,
+                    isRefreshing = uiState.isRefreshing,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                    containerColor = LxSurface,
+                    color = LxAccent,
                 )
-            }
-        },
-        floatingActionButton = {
-            LxFloatingAction(text = "新建报修", icon = Icons.Outlined.Add, onClick = onCreate)
-        },
-    ) { padding ->
-        LxTabPager(
-            state = pagerState,
-            modifier = Modifier.padding(padding).fillMaxSize(),
-        ) { pageIndex ->
-            val shown = if (pageIndex == 0) active else uiState.items
-            val refreshState = rememberLxPullToRefreshState()
-            var staggerDone by rememberSaveable { mutableStateOf(false) }
-            LaunchedEffect(shown.isNotEmpty()) {
-                if (shown.isNotEmpty() && !staggerDone) {
-                    delay(LxMotion.StaggerWindowMs.toLong())
-                    staggerDone = true
-                }
-            }
-            val playStagger = !staggerDone
-            PullToRefreshBox(
-                state = refreshState,
-                indicator = {
-                    PullToRefreshDefaults.Indicator(
-                        state = refreshState,
-                        isRefreshing = uiState.isRefreshing,
-                        modifier = Modifier.align(Alignment.TopCenter),
-                        containerColor = LxSurface,
-                        color = LxAccent,
-                    )
-                },
-                isRefreshing = uiState.isRefreshing,
-                onRefresh = viewModel::refresh,
+            },
+            isRefreshing = uiState.isRefreshing,
+            onRefresh = viewModel::refresh,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            LazyColumn(
+                state = if (pageIndex == 0) activeListState else allListState,
                 modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 112.dp),
             ) {
-                LazyColumn(
-                    state = if (pageIndex == 0) activeListState else allListState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 112.dp),
-                ) {
-                    when {
-                        uiState.isLoading -> item(key = "loading") {
-                            LxSkeletonList(
-                                count = 6,
-                                modifier = Modifier.animateItem(
-                                    fadeInSpec = LxMotion.enter(),
-                                    fadeOutSpec = LxMotion.exit(),
-                                ),
+                when {
+                    uiState.isLoading -> item(key = "loading") {
+                        LxSkeletonList(
+                            count = 6,
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = LxMotion.enter(),
+                                fadeOutSpec = LxMotion.exit(),
+                            ),
+                        )
+                    }
+                    uiState.authExpiredDetail != null -> item(key = "auth_error") {
+                        Box(
+                            modifier = Modifier.fillParentMaxHeight().fillMaxWidth().padding(24.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            ServiceErrorCard(
+                                title = "暂时无法加载报修",
+                                message = "可能是登录已过期，先重试一次。",
+                                technicalDetail = uiState.authExpiredDetail.orEmpty(),
+                                isRetrying = uiState.isRefreshing,
+                                onRetry = viewModel::retry,
+                                onRelogin = onRelogin,
                             )
                         }
-                        uiState.authExpiredDetail != null -> item(key = "auth_error") {
-                            Box(
-                                modifier = Modifier.fillParentMaxHeight().fillMaxWidth().padding(24.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                ServiceErrorCard(
-                                    title = "暂时无法加载报修",
-                                    message = "可能是登录已过期，先重试一次。",
-                                    technicalDetail = uiState.authExpiredDetail.orEmpty(),
-                                    isRetrying = uiState.isRefreshing,
-                                    onRetry = viewModel::retry,
-                                    onRelogin = onRelogin,
-                                )
-                            }
+                    }
+                    uiState.error != null && uiState.items.isEmpty() -> item(key = "error") {
+                        Box(
+                            modifier = Modifier.fillParentMaxHeight(0.6f).fillMaxWidth().padding(24.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            LxErrorState(message = uiState.error.orEmpty(), onRetry = viewModel::retry)
                         }
-                        uiState.error != null && uiState.items.isEmpty() -> item(key = "error") {
-                            Box(
-                                modifier = Modifier.fillParentMaxHeight(0.6f).fillMaxWidth().padding(24.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                LxErrorState(message = uiState.error.orEmpty(), onRetry = viewModel::retry)
-                            }
+                    }
+                    shown.isEmpty() -> item(key = "empty") {
+                        Box(
+                            modifier = Modifier.fillParentMaxHeight(0.6f).fillMaxWidth(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            LxEmptyState(
+                                title = if (pageIndex == 0) "没有正在处理的报修" else "还没有报修记录",
+                                body = "提交后会出现在这里，后勤受理后会电话联系。",
+                            )
                         }
-                        shown.isEmpty() -> item(key = "empty") {
-                            Box(
-                                modifier = Modifier.fillParentMaxHeight(0.6f).fillMaxWidth(),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                LxEmptyState(
-                                    title = if (pageIndex == 0) "没有正在处理的报修" else "还没有报修记录",
-                                    body = "提交后会出现在这里，后勤受理后会电话联系。",
-                                )
+                    }
+                    else -> {
+                        val groups = groupRepairsByMonth(shown)
+                        groups.forEachIndexed { groupIndex, (month, groupItems) ->
+                            if (month != null) {
+                                item(key = "month-$month") { LxMonthHeader(month) }
                             }
-                        }
-                        else -> {
-                            val groups = groupRepairsByMonth(shown)
-                            groups.forEachIndexed { groupIndex, (month, groupItems) ->
-                                if (month != null) {
-                                    item(key = "month-$month") { LxMonthHeader(month) }
-                                }
-                                item(key = "group-${month?.toString() ?: "other"}-$groupIndex") {
-                                    LxGroupCard(
-                                        modifier = Modifier
-                                            .padding(horizontal = 20.dp, vertical = 6.dp)
-                                            .animateItem(
-                                                fadeInSpec = LxMotion.enter(),
-                                                placementSpec = LxMotion.placement(),
-                                                fadeOutSpec = LxMotion.exit(),
-                                            )
-                                            .lxStaggerEnter(index = groupIndex, play = playStagger),
-                                    ) {
-                                        groupItems.forEachIndexed { itemIndex, item ->
-                                            if (itemIndex > 0) LxGroupDivider(startIndent = 72.dp)
-                                            RepairRow(
-                                                item = item,
-                                                sharedTransitionScope = sharedTransitionScope.takeIf { pagerState.currentPage == pageIndex },
-                                                animatedVisibilityScope = animatedVisibilityScope,
-                                                onClick = {
-                                                    viewModel.openDetail(item.id, item.bxdh) { onOpenDetail(item.bxdh) }
-                                                },
-                                            )
-                                        }
+                            item(key = "group-${month?.toString() ?: "other"}-$groupIndex") {
+                                LxGroupCard(
+                                    modifier = Modifier
+                                        .padding(horizontal = 20.dp, vertical = 6.dp)
+                                        .animateItem(
+                                            fadeInSpec = LxMotion.enter(),
+                                            placementSpec = LxMotion.placement(),
+                                            fadeOutSpec = LxMotion.exit(),
+                                        )
+                                        .lxStaggerEnter(index = groupIndex, play = playStagger),
+                                ) {
+                                    groupItems.forEachIndexed { itemIndex, item ->
+                                        if (itemIndex > 0) LxGroupDivider(startIndent = 72.dp)
+                                        RepairRow(
+                                            item = item,
+                                            selected = supportsTwoPane && rightMode == "detail" && selectedBxdh == item.bxdh,
+                                            // 双栏模式下左右同时在屏，关闭共享元素防同 key 冲突
+                                            sharedTransitionScope = if (supportsTwoPane) null else {
+                                                sharedTransitionScope.takeIf { pagerState.currentPage == pageIndex }
+                                            },
+                                            animatedVisibilityScope = if (supportsTwoPane) null else animatedVisibilityScope,
+                                            onClick = {
+                                                viewModel.openDetail(item.id, item.bxdh) {
+                                                    if (supportsTwoPane) {
+                                                        selectedBxdh = item.bxdh
+                                                        rightMode = "detail"
+                                                    } else {
+                                                        onOpenDetail(item.bxdh)
+                                                    }
+                                                }
+                                            },
+                                        )
                                     }
                                 }
                             }
@@ -251,6 +266,137 @@ fun RepairListScreen(
                 }
             }
         }
+    }
+
+    val leftScaffold: @Composable (Modifier) -> Unit = { scaffoldModifier ->
+        Scaffold(
+            modifier = scaffoldModifier,
+            containerColor = LxCanvas,
+            topBar = {
+                // 标题与 tab 行固定在 pager 外，切页时只有列表内容移动。
+                Column(modifier = Modifier.background(LxCanvas)) {
+                    LxNavBar(
+                        onBack = onBack,
+                        backLabel = if (supportsTwoPane) "更多功能" else null,
+                    )
+                    LxPageHeader(title = "报修", modifier = Modifier.padding(horizontal = 24.dp))
+                    LxFilterTabs(
+                        items = listOf(
+                            LxTabItem("进行中", active.size.takeUnless { hideCounts }),
+                            LxTabItem("全部", uiState.items.size.takeUnless { hideCounts }),
+                        ),
+                        selectedIndex = if (supportsTwoPane) expandedTab else pagerState.currentPage,
+                        indicatorFraction = if (supportsTwoPane) {
+                            expandedTab.toFloat()
+                        } else {
+                            pagerState.currentPage + pagerState.currentPageOffsetFraction
+                        },
+                        equalWidth = supportsTwoPane,
+                        onSelect = { index ->
+                            if (supportsTwoPane) expandedTab = index else selectTab(index)
+                        },
+                        modifier = Modifier.then(
+                            if (supportsTwoPane) {
+                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
+                            } else {
+                                Modifier
+                                    .padding(horizontal = 24.dp, vertical = 12.dp)
+                                    .wrapContentWidth(Alignment.Start)
+                            },
+                        ),
+                    )
+                }
+            },
+            floatingActionButton = {
+                LxFloatingAction(
+                    text = "新建报修",
+                    icon = Icons.Outlined.Add,
+                    onClick = {
+                        if (supportsTwoPane) {
+                            createSession++
+                            selectedBxdh = null
+                            rightMode = "create"
+                        } else {
+                            onCreate()
+                        }
+                    },
+                )
+            },
+        ) { padding ->
+            if (supportsTwoPane) {
+                AnimatedContent(
+                    targetState = expandedTab,
+                    transitionSpec = {
+                        fadeIn(LxMotion.enter(LxMotion.QuickFadeMs)) togetherWith
+                            fadeOut(LxMotion.exit(LxMotion.StateExitMs))
+                    },
+                    modifier = Modifier.padding(padding).fillMaxSize(),
+                    label = "repairExpandedTab",
+                ) { pageIndex ->
+                    pageContent(pageIndex)
+                }
+            } else {
+                val pager: @Composable () -> Unit = {
+                    LxTabPager(
+                        state = pagerState,
+                        modifier = Modifier.fillMaxSize(),
+                    ) { pageIndex ->
+                        pageContent(pageIndex)
+                    }
+                }
+                if (isMedium) {
+                    LxContentContainer(modifier = Modifier.padding(padding)) { pager() }
+                } else {
+                    Box(modifier = Modifier.padding(padding).fillMaxSize()) { pager() }
+                }
+            }
+        }
+    }
+
+    if (supportsTwoPane) {
+        val paneKey = when (rightMode) {
+            "detail" -> "detail:${selectedBxdh.orEmpty()}"
+            "create" -> "create:$createSession"
+            else -> "empty"
+        }
+        LxTwoPaneScaffold(
+            paneKey = paneKey,
+            leftPane = { leftScaffold(Modifier) },
+            rightPane = { key ->
+                when {
+                    key.startsWith("detail:") && key.removePrefix("detail:").isNotBlank() -> {
+                        RepairDetailScreen(
+                            bxdh = key.removePrefix("detail:"),
+                            onBack = {
+                                rightMode = "empty"
+                                selectedBxdh = null
+                            },
+                            onChanged = { viewModel.refresh() },
+                            sharedTransitionScope = null,
+                            animatedVisibilityScope = null,
+                        )
+                    }
+                    key.startsWith("create:") -> {
+                        RepairCreateScreen(
+                            sessionKey = createSession,
+                            onBack = { rightMode = "empty" },
+                            onSubmitted = {
+                                viewModel.refresh()
+                                rightMode = "empty"
+                            },
+                        )
+                    }
+                    else -> LxPaneEmptyState(
+                        icon = Icons.Outlined.HomeRepairService,
+                        title = "选择一条报修单",
+                        subtitle = "此处将显示报修进度与详情，或点击新建报修",
+                    )
+                }
+            },
+            modifier = modifier,
+        )
+    } else {
+        leftScaffold(modifier)
     }
 }
 
@@ -282,10 +428,12 @@ private fun RepairRow(
     animatedVisibilityScope: AnimatedVisibilityScope?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    selected: Boolean = false,
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .lxPaneSelectedBackground(selected)
             .lxPressable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.Top,
