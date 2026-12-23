@@ -1,5 +1,8 @@
 package com.lightxin.feature.exam.domain
 
+import com.lightxin.feature.exam.data.fetchFirstValidCatalog
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -168,5 +171,18 @@ class ElectivePlannerTest {
         assertFalse(recs.first().isTaken)
         assertEquals("美术鉴赏", recs.last().course.name)
         assertTrue(recs.last().isTaken)
+    }
+
+    @Test
+    fun `fetchFirstValidCatalog returns fastest valid mirror without waiting for failed or slow source`() = runBlocking {
+        val result = fetchFirstValidCatalog(listOf("https://official", "https://mirror")) { url ->
+            if (url == "https://official") {
+                delay(5_000)
+                null
+            } else {
+                sampleCatalog.copy(termLabel = "remote-mirror")
+            }
+        }
+        assertEquals("remote-mirror", result?.termLabel)
     }
 }

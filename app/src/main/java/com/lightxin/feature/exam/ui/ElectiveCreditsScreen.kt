@@ -86,7 +86,7 @@ fun ElectiveCreditsScreen(
     ) { padding ->
         PullToRefreshBox(
             isRefreshing = state.isRefreshing,
-            onRefresh = { viewModel.refresh(silent = true) },
+            onRefresh = { viewModel.refresh(silent = true, forceCatalog = true) },
             state = rememberLxPullToRefreshState(),
             modifier = Modifier.padding(padding).fillMaxSize(),
         ) {

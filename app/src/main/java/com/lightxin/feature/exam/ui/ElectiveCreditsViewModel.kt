@@ -69,7 +69,7 @@ class ElectiveCreditsViewModel @Inject constructor(
         }
     }
 
-    fun refresh(silent: Boolean = false) {
+    fun refresh(silent: Boolean = false, forceCatalog: Boolean = false) {
         viewModelScope.launch {
             _uiState.update {
                 it.copy(
@@ -78,7 +78,7 @@ class ElectiveCreditsViewModel @Inject constructor(
                     error = if (it.summary == null) null else it.error,
                 )
             }
-            val result = repository.refresh()
+            val result = repository.refresh(forceCatalogRefresh = forceCatalog)
             result.onSuccess { snap ->
                 _uiState.update {
                     it.copy(

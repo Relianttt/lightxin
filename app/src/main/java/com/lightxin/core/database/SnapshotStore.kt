@@ -58,4 +58,5 @@ object SnapshotKeys {
     const val AiClassCourses = "aiclass.courses"
     const val ElectiveRecords = "exam.elective.records"
     const val ElectivePrefs = "exam.elective.prefs"
+    const val ElectiveCatalog = "exam.elective.catalog"
 }
