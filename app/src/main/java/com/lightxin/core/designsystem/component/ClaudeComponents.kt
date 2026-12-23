@@ -94,6 +94,7 @@ import com.lightxin.core.designsystem.theme.LxHairline
 import com.lightxin.core.designsystem.theme.lxPressable
 import com.lightxin.core.designsystem.theme.LxMotion
 import com.lightxin.core.designsystem.theme.LxOnAccent
+import com.lightxin.core.designsystem.theme.LxPaneContainer
 import com.lightxin.core.designsystem.theme.LxRadiusControl
 import com.lightxin.core.designsystem.theme.LxRadiusLg
 import com.lightxin.core.designsystem.theme.LxRadiusMd
@@ -131,8 +132,17 @@ fun LxNavBar(
     modifier: Modifier = Modifier,
     title: String? = null,
     collapsed: Boolean = false,
+    backLabel: String? = null,
+    showBackInDetailPane: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
+    val inDetailPane = LocalInDetailPane.current
+    val showBack = onBack != null && (!inDetailPane || showBackInDetailPane)
+    val bgColor = when {
+        inDetailPane && collapsed -> LxPaneContainer
+        inDetailPane -> Color.Transparent
+        else -> LxCanvas
+    }
     val titleAlpha by animateFloatAsState(
         targetValue = if (collapsed && !title.isNullOrBlank()) 1f else 0f,
         animationSpec = tween(LxMotion.QuickFadeMs),
@@ -143,28 +153,54 @@ fun LxNavBar(
         animationSpec = tween(LxMotion.QuickFadeMs),
         label = "lxNavDivider",
     )
-    Column(modifier = modifier.fillMaxWidth().background(LxCanvas)) {
+    Column(modifier = modifier.fillMaxWidth().background(bgColor)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .statusBarsPadding()
+                .then(if (inDetailPane) Modifier else Modifier.statusBarsPadding())
                 .height(48.dp)
                 .padding(start = 6.dp, end = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (onBack != null) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .lxPressable(role = Role.Button, shape = RoundedCornerShape(10.dp), onClick = onBack),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "返回",
-                        tint = LxTextSecondary,
-                    )
+            if (showBack && onBack != null) {
+                if (!backLabel.isNullOrBlank()) {
+                    Row(
+                        modifier = Modifier
+                            .height(40.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .lxPressable(role = Role.Button, shape = RoundedCornerShape(10.dp), onClick = onBack)
+                            .padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = backLabel,
+                            tint = LxTextSecondary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = backLabel,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = LxTextMuted,
+                            maxLines = 1,
+                        )
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .lxPressable(role = Role.Button, shape = RoundedCornerShape(10.dp), onClick = onBack),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "返回",
+                            tint = LxTextSecondary,
+                        )
+                    }
                 }
             } else {
                 Spacer(Modifier.width(18.dp))

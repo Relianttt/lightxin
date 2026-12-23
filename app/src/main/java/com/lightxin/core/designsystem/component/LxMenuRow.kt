@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lightxin.core.designsystem.theme.LxAccent
 import com.lightxin.core.designsystem.theme.LxCream
 import com.lightxin.core.designsystem.theme.LxInk
 import com.lightxin.core.designsystem.theme.LxInkGhost
@@ -50,6 +51,7 @@ fun LxMenuRow(
     hint: String? = null,
     hintColor: Color = LxInkGhost,
     hintHighlight: Boolean = false,
+    selected: Boolean = false,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val bg by animatedPressColor(interactionSource, LxCream.copy(alpha = 0f), LxCream)
@@ -64,7 +66,8 @@ fun LxMenuRow(
         modifier = modifier
             .fillMaxWidth()
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .background(bg)
+            .lxPaneSelectedBackground(selected)
+            .then(if (selected && !pressed) Modifier else Modifier.background(bg))
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -78,7 +81,7 @@ fun LxMenuRow(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = LxInkSoft,
+            tint = if (selected) LxAccent else LxInkSoft,
             modifier = Modifier.size(22.dp),
         )
         if (subtitle == null) {

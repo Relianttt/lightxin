@@ -16,6 +16,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.lightxin.core.designsystem.theme.LxParchment
@@ -25,13 +26,16 @@ fun LxTopBar(
     title: String,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    showBackInDetailPane: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
+    val inDetailPane = LocalInDetailPane.current
+    val showBack = onBack != null && (!inDetailPane || showBackInDetailPane)
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .background(LxParchment)
-            .statusBarsPadding()
+            .background(if (inDetailPane) Color.Transparent else LxParchment)
+            .then(if (inDetailPane) Modifier else Modifier.statusBarsPadding())
             .height(60.dp)
             .padding(horizontal = 8.dp),
     ) {
@@ -45,7 +49,7 @@ fun LxTopBar(
                 fontWeight = FontWeight.SemiBold,
             )
         }
-        if (onBack != null) {
+        if (showBack && onBack != null) {
             LxIconButton(
                 onClick = onBack,
                 modifier = Modifier.align(Alignment.CenterStart),

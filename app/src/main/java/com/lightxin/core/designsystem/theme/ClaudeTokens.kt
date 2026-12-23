@@ -18,6 +18,9 @@ internal val TintLight = Color(0xFFF5F4ED)
 internal val TintDark = Color(0xFF1F1E1D)
 internal val TintStrongLight = Color(0xFFF0EEE6)
 internal val TintStrongDark = Color(0xFF141413)
+// 平板双栏右卡容器：比画布沉一档的暖纸/深墨底，衬托内部 LxSurface 归卡
+internal val PaneContainerLight = Color(0xFFF2F0E8)
+internal val PaneContainerDark = Color(0xFF1D1D1B)
 // 深色下骨架必须比卡片（SurfaceDark）和底色都亮，否则读作「黑洞」
 internal val SkeletonDark = Color(0xFF3E3E3B)
 internal val TextLight = Color(0xFF141413)
@@ -50,6 +53,8 @@ private val isDark: Boolean @Composable @ReadOnlyComposable get() = isSystemInDa
 val LxCanvas: Color @Composable @ReadOnlyComposable get() = if (isDark) CanvasDark else CanvasLight
 val LxSurface: Color @Composable @ReadOnlyComposable get() = if (isDark) SurfaceDark else SurfaceLight
 val LxTint: Color @Composable @ReadOnlyComposable get() = if (isDark) TintDark else TintLight
+val LxSidebarSurface: Color @Composable @ReadOnlyComposable get() = LxTint
+val LxPaneContainer: Color @Composable @ReadOnlyComposable get() = if (isDark) PaneContainerDark else PaneContainerLight
 val LxTintStrong: Color @Composable @ReadOnlyComposable get() = if (isDark) TintStrongDark else TintStrongLight
 val LxSkeleton: Color @Composable @ReadOnlyComposable get() = if (isDark) SkeletonDark else TintStrongLight
 val LxText: Color @Composable @ReadOnlyComposable get() = if (isDark) TextDark else TextLight
@@ -73,4 +78,5 @@ val LxRadiusSm = 8.dp
 val LxRadiusControl = 10.dp
 val LxRadiusMd = 12.dp
 val LxRadiusLg = 16.dp
+val LxRadiusPane = 20.dp
 val LxRadiusSheet = 24.dp
