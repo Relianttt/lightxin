@@ -8,7 +8,7 @@
 
 ## 功能
 
-覆盖安小信绝大部分常用功能：课程表、查寝签到、节假日登记、跑步、劳动教育、AI 课堂、考试成绩、素质学分。
+覆盖安小信绝大部分常用功能：课程表、考试安排、考试成绩与公选课学分规划、查寝签到、请假、节假日登记、校园报修、跑步与锻炼考勤、劳动教育、AI 课堂、素质学分、趣智校园（热水/饮水）。
 
 
 ## 截图
@@ -35,7 +35,7 @@
 ### 方式二：源码编译
 
 ```bash
-git clone https://github.com/lightxin/lightxin.git
+git clone https://github.com/Relianttt/lightxin.git
 cd lightxin
 ./gradlew assembleDebug
 ```
