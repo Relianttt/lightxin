@@ -1,5 +1,6 @@
 package com.lightxin.feature.aiclass.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Class
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -47,8 +49,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.lightxin.core.designsystem.component.FifMappingErrorPage
+import com.lightxin.core.designsystem.component.LocalLxWindowWidthClass
 import com.lightxin.core.designsystem.component.LxBottomSheet
 import com.lightxin.core.designsystem.component.LxCard
+import com.lightxin.core.designsystem.component.LxContentContainer
 import com.lightxin.core.designsystem.component.LxErrorState
 import com.lightxin.core.designsystem.component.LxFloatingAction
 import com.lightxin.core.designsystem.component.LxGroupCard
@@ -56,11 +60,15 @@ import com.lightxin.core.designsystem.component.LxGroupDivider
 import com.lightxin.core.designsystem.component.LxInput
 import com.lightxin.core.designsystem.component.LxNavBar
 import com.lightxin.core.designsystem.component.LxPageHeader
+import com.lightxin.core.designsystem.component.LxPaneEmptyState
 import com.lightxin.core.designsystem.component.LxPrimaryButton
 import com.lightxin.core.designsystem.component.LxSectionLabel
 import com.lightxin.core.designsystem.component.LxSkeletonBlock
 import com.lightxin.core.designsystem.component.LxSnackbarHost
+import com.lightxin.core.designsystem.component.LxTwoPaneScaffold
+import com.lightxin.core.designsystem.component.LxWindowWidthClass
 import com.lightxin.core.designsystem.component.lxHeaderCollapsed
+import com.lightxin.core.designsystem.component.lxPaneSelectedBackground
 import com.lightxin.core.designsystem.theme.LxAccent
 import com.lightxin.core.designsystem.theme.LxCanvas
 import com.lightxin.core.designsystem.theme.LxSage
@@ -91,64 +99,146 @@ fun AiClassHomeScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
     var showSignResultSheet by rememberSaveable { mutableStateOf(false) }
+    val widthClass = LocalLxWindowWidthClass.current
+    val supportsTwoPane = widthClass.supportsTwoPane
+    val isMedium = widthClass == LxWindowWidthClass.Medium
+    var selectedClassId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedHomeworkCwId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedHomeworkTeachClassId by rememberSaveable { mutableStateOf<String?>(null) }
+
+    BackHandler(enabled = supportsTwoPane && selectedHomeworkCwId != null) {
+        selectedHomeworkCwId = null
+    }
 
     LaunchedEffect(signResult) {
         showSignResultSheet = signResult != null
     }
 
-    Scaffold(
-        modifier = modifier,
-        containerColor = LxCanvas,
-        topBar = {
-            LxNavBar(
-                onBack = onBack,
-                title = "AI 课堂",
-                collapsed = listState.lxHeaderCollapsed(),
-            )
-        },
-        snackbarHost = { LxSnackbarHost(snackbarHostState) },
-        floatingActionButton = {
-            if (mappingFailure == null) {
-                LxFloatingAction(
-                    text = "扫码",
-                    icon = Icons.Default.CameraAlt,
-                    onClick = onOpenScan,
+    val leftScaffold: @Composable (Modifier) -> Unit = { scaffoldModifier ->
+        Scaffold(
+            modifier = scaffoldModifier,
+            containerColor = LxCanvas,
+            topBar = {
+                LxNavBar(
+                    onBack = onBack,
+                    backLabel = if (supportsTwoPane) "我的" else null,
+                    title = "AI 课堂",
+                    collapsed = listState.lxHeaderCollapsed(),
                 )
-            }
-        },
-    ) { padding ->
-        when {
-            mappingFailure != null -> FifMappingErrorPage(
-                failure = mappingFailure,
-                isRetrying = mapping.isRetrying,
-                onRetry = viewModel::retryMapping,
-                onRelogin = onRelogin,
-                modifier = Modifier.padding(padding),
-            )
+            },
+            snackbarHost = { LxSnackbarHost(snackbarHostState) },
+            floatingActionButton = {
+                if (mappingFailure == null) {
+                    LxFloatingAction(
+                        text = "扫码",
+                        icon = Icons.Default.CameraAlt,
+                        onClick = onOpenScan,
+                    )
+                }
+            },
+        ) { padding ->
+            val content: @Composable () -> Unit = {
+                when {
+                    mappingFailure != null -> FifMappingErrorPage(
+                        failure = mappingFailure,
+                        isRetrying = mapping.isRetrying,
+                        onRetry = viewModel::retryMapping,
+                        onRelogin = onRelogin,
+                    )
 
-            error != null && uiState.courses.isEmpty() && !uiState.isLoading && !uiState.isCoursesRefreshing -> {
-                Box(
-                    modifier = Modifier
-                        .padding(padding)
-                        .fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    LxErrorState(
-                        message = error,
-                        onRetry = viewModel::retry,
+                    error != null && uiState.courses.isEmpty() && !uiState.isLoading && !uiState.isCoursesRefreshing -> {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            LxErrorState(
+                                message = error,
+                                onRetry = viewModel::retry,
+                            )
+                        }
+                    }
+
+                    else -> AiClassContent(
+                        uiState = uiState,
+                        listState = listState,
+                        selectedClassId = if (supportsTwoPane) selectedClassId else null,
+                        onSubmitSignCode = viewModel::submitSignCode,
+                        onOpenCourseDetail = { classId ->
+                            if (supportsTwoPane) {
+                                selectedHomeworkCwId = null
+                                selectedClassId = classId
+                            } else {
+                                onOpenCourseDetail(classId)
+                            }
+                        },
+                        onOpenWorkingDetail = {
+                            if (supportsTwoPane) {
+                                viewModel.openWorkingRecordDetail()
+                                selectedHomeworkCwId = null
+                                selectedClassId = "_working"
+                            } else {
+                                onOpenWorkingDetail()
+                            }
+                        },
                     )
                 }
             }
-
-            else -> AiClassContent(
-                uiState = uiState,
-                listState = listState,
-                onSubmitSignCode = viewModel::submitSignCode,
-                onOpenCourseDetail = onOpenCourseDetail,
-                onOpenWorkingDetail = onOpenWorkingDetail,
-                modifier = Modifier.padding(padding),
-            )
+            if (isMedium) {
+                LxContentContainer(modifier = Modifier.padding(padding)) { content() }
+            } else {
+                Box(modifier = Modifier.padding(padding).fillMaxSize()) { content() }
+            }
         }
+    }
+
+    if (supportsTwoPane) {
+        val paneKey = when {
+            selectedHomeworkCwId != null -> "hw:${selectedHomeworkCwId.orEmpty()}:${selectedHomeworkTeachClassId.orEmpty()}"
+            selectedClassId != null -> "course:${selectedClassId.orEmpty()}"
+            else -> "empty"
+        }
+        LxTwoPaneScaffold(
+            paneKey = paneKey,
+            leftPane = { leftScaffold(Modifier) },
+            rightPane = { key ->
+                when {
+                    key.startsWith("hw:") -> {
+                        val cw = selectedHomeworkCwId.orEmpty()
+                        val tcid = selectedHomeworkTeachClassId.orEmpty()
+                        AiHomeworkDetailScreen(
+                            cwId = cw,
+                            teachClassId = tcid,
+                            onBack = { selectedHomeworkCwId = null },
+                            onRelogin = onRelogin,
+                        )
+                    }
+                    key.startsWith("course:") -> {
+                        val classId = key.removePrefix("course:")
+                        AiClassCourseDetailScreen(
+                            classId = classId,
+                            viewModel = viewModel,
+                            onBack = { selectedClassId = null },
+                            onRelogin = onRelogin,
+                            onOpenHomeworkDetail = { cwId ->
+                                val selectedCourse = viewModel.uiState.value.selectedCourse
+                                val teachClassId = selectedCourse?.teachClassId.orEmpty()
+                                    .ifBlank { selectedCourse?.classId.orEmpty() }
+                                selectedHomeworkTeachClassId = teachClassId
+                                selectedHomeworkCwId = cwId
+                            },
+                        )
+                    }
+                    else -> LxPaneEmptyState(
+                        icon = Icons.Outlined.School,
+                        title = "选择一门课程",
+                        subtitle = "右栏将展示课程考勤与作业，点击作业可在右栏内继续查看",
+                    )
+                }
+            },
+            modifier = modifier,
+        )
+    } else {
+        leftScaffold(modifier)
     }
 
     if (showSignResultSheet && signResult != null && mappingFailure == null) {
@@ -219,6 +309,7 @@ private fun SignResultSheet(
 private fun AiClassContent(
     uiState: AiClassUiState,
     listState: androidx.compose.foundation.lazy.LazyListState,
+    selectedClassId: String?,
     onSubmitSignCode: (String) -> Unit,
     onOpenCourseDetail: (String) -> Unit,
     onOpenWorkingDetail: () -> Unit,
@@ -278,6 +369,7 @@ private fun AiClassContent(
                             if (index > 0) LxGroupDivider(startIndent = 16.dp)
                             CourseRow(
                                 course = course,
+                                selected = selectedClassId == course.stableId,
                                 onClick = { onOpenCourseDetail(course.stableId) },
                             )
                         }
@@ -419,11 +511,13 @@ private fun SignInCard(
 @Composable
 private fun CourseRow(
     course: AiCourse,
+    selected: Boolean = false,
     onClick: () -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .lxPaneSelectedBackground(selected)
             .lxPressable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,

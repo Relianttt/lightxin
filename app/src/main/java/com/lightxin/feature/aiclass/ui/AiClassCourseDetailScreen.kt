@@ -33,8 +33,14 @@ import com.lightxin.core.designsystem.component.LxCard
 import com.lightxin.core.designsystem.component.LxDetailRow
 import com.lightxin.core.designsystem.component.LxError
 import com.lightxin.core.designsystem.component.FifMappingErrorPage
+import com.lightxin.core.designsystem.component.LocalInDetailPane
+import com.lightxin.core.designsystem.component.LocalLxWindowWidthClass
+import com.lightxin.core.designsystem.component.LxContentContainer
 import com.lightxin.core.designsystem.component.LxLoading
 import com.lightxin.core.designsystem.component.LxTopBar
+import com.lightxin.core.designsystem.component.LxWindowWidthClass
+import com.lightxin.core.designsystem.component.lxScreenContainerColor
+import com.lightxin.core.designsystem.component.lxScreenWindowInsets
 import com.lightxin.core.designsystem.theme.LxSuccess
 import com.lightxin.feature.aiclass.domain.AiCourse
 import com.lightxin.feature.aiclass.domain.AiQuiz
@@ -58,38 +64,46 @@ fun AiClassCourseDetailScreen(
         viewModel.openCourseDetail(classId)
     }
 
+    val inDetailPane = LocalInDetailPane.current
+    val isWide = LocalLxWindowWidthClass.current != LxWindowWidthClass.Compact
+
     Scaffold(
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = lxScreenContainerColor(),
+        contentWindowInsets = lxScreenWindowInsets(),
         topBar = { LxTopBar(title = "课程详情", onBack = onBack) },
     ) { padding ->
         val course = uiState.selectedCourse
-        when {
-            mappingFailure != null -> FifMappingErrorPage(
-                failure = mappingFailure,
-                isRetrying = mapping.isRetrying,
-                onRetry = viewModel::retryMapping,
-                onRelogin = onRelogin,
-                modifier = Modifier.padding(padding),
-            )
-            course == null && uiState.isQuizLoading -> LxLoading(modifier = Modifier.padding(padding))
-            course == null -> LxError(
-                message = uiState.quizError ?: "课程信息不存在",
-                onRetry = { viewModel.openCourseDetail(classId) },
-                modifier = Modifier.padding(padding),
-            )
-            else -> AiClassCourseDetailContent(
-                course = course,
-                quizList = uiState.quizList,
-                isQuizLoading = uiState.isQuizLoading,
-                quizError = uiState.quizError,
-                onRetryQuiz = viewModel::retryQuiz,
-                homeworkList = uiState.homeworkList,
-                isHomeworkLoading = uiState.isHomeworkLoading,
-                homeworkError = uiState.homeworkError,
-                onHomeworkClick = onOpenHomeworkDetail,
-                modifier = Modifier.padding(padding),
-            )
+        val content: @Composable () -> Unit = {
+            when {
+                mappingFailure != null -> FifMappingErrorPage(
+                    failure = mappingFailure,
+                    isRetrying = mapping.isRetrying,
+                    onRetry = viewModel::retryMapping,
+                    onRelogin = onRelogin,
+                )
+                course == null && uiState.isQuizLoading -> LxLoading()
+                course == null -> LxError(
+                    message = uiState.quizError ?: "课程信息不存在",
+                    onRetry = { viewModel.openCourseDetail(classId) },
+                )
+                else -> AiClassCourseDetailContent(
+                    course = course,
+                    quizList = uiState.quizList,
+                    isQuizLoading = uiState.isQuizLoading,
+                    quizError = uiState.quizError,
+                    onRetryQuiz = viewModel::retryQuiz,
+                    homeworkList = uiState.homeworkList,
+                    isHomeworkLoading = uiState.isHomeworkLoading,
+                    homeworkError = uiState.homeworkError,
+                    onHomeworkClick = onOpenHomeworkDetail,
+                )
+            }
+        }
+        if (!inDetailPane && isWide) {
+            LxContentContainer(modifier = Modifier.padding(padding)) { content() }
+        } else {
+            Box(modifier = Modifier.padding(padding).fillMaxSize()) { content() }
         }
     }
 }

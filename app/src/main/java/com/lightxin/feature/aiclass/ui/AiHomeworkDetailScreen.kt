@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -43,8 +44,14 @@ import com.lightxin.core.designsystem.component.LxButton
 import com.lightxin.core.designsystem.component.LxCard
 import com.lightxin.core.designsystem.component.LxError
 import com.lightxin.core.designsystem.component.FifMappingErrorPage
+import com.lightxin.core.designsystem.component.LocalInDetailPane
+import com.lightxin.core.designsystem.component.LocalLxWindowWidthClass
+import com.lightxin.core.designsystem.component.LxContentContainer
 import com.lightxin.core.designsystem.component.LxLoading
 import com.lightxin.core.designsystem.component.LxTopBar
+import com.lightxin.core.designsystem.component.LxWindowWidthClass
+import com.lightxin.core.designsystem.component.lxScreenContainerColor
+import com.lightxin.core.designsystem.component.lxScreenWindowInsets
 import com.lightxin.core.designsystem.theme.LxCream
 import com.lightxin.core.designsystem.theme.LxInkMuted
 import com.lightxin.core.designsystem.theme.LxSandDeep
@@ -66,8 +73,8 @@ fun AiHomeworkDetailScreen(
     val mappingFailure = mapping.failure
     val snackbarHostState = remember { SnackbarHostState() }
 
-    LaunchedEffect(teachClassId) {
-        viewModel.load(teachClassId)
+    LaunchedEffect(cwId, teachClassId) {
+        viewModel.load(cwId, teachClassId)
     }
 
     LaunchedEffect(uiState.submitResult) {
@@ -77,32 +84,40 @@ fun AiHomeworkDetailScreen(
         }
     }
 
+    val inDetailPane = LocalInDetailPane.current
+    val isWide = LocalLxWindowWidthClass.current != LxWindowWidthClass.Compact
+
     Scaffold(
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = { LxTopBar(title = "作业详情", onBack = onBack) },
+        containerColor = lxScreenContainerColor(),
+        contentWindowInsets = lxScreenWindowInsets(),
+        topBar = { LxTopBar(title = "作业详情", onBack = onBack, showBackInDetailPane = true) },
         snackbarHost = { LxSnackbarHost(snackbarHostState) },
     ) { padding ->
-        when {
-            mappingFailure != null -> FifMappingErrorPage(
-                failure = mappingFailure,
-                isRetrying = mapping.isRetrying,
-                onRetry = viewModel::retryMapping,
-                onRelogin = onRelogin,
-                modifier = Modifier.padding(padding),
-            )
-            uiState.isLoading -> LxLoading(modifier = Modifier.padding(padding))
-            uiState.error != null && uiState.detail == null -> LxError(
-                message = uiState.error!!,
-                onRetry = viewModel::retry,
-                modifier = Modifier.padding(padding),
-            )
-            else -> HomeworkDetailContent(
-                uiState = uiState,
-                onSubmitClick = viewModel::showSubmitSheet,
-                onLoadMore = viewModel::loadMoreWorks,
-                modifier = Modifier.padding(padding),
-            )
+        val content: @Composable () -> Unit = {
+            when {
+                mappingFailure != null -> FifMappingErrorPage(
+                    failure = mappingFailure,
+                    isRetrying = mapping.isRetrying,
+                    onRetry = viewModel::retryMapping,
+                    onRelogin = onRelogin,
+                )
+                uiState.isLoading -> LxLoading()
+                uiState.error != null && uiState.detail == null -> LxError(
+                    message = uiState.error!!,
+                    onRetry = viewModel::retry,
+                )
+                else -> HomeworkDetailContent(
+                    uiState = uiState,
+                    onSubmitClick = viewModel::showSubmitSheet,
+                    onLoadMore = viewModel::loadMoreWorks,
+                )
+            }
+        }
+        if (!inDetailPane && isWide) {
+            LxContentContainer(modifier = Modifier.padding(padding)) { content() }
+        } else {
+            Box(modifier = Modifier.padding(padding).fillMaxSize()) { content() }
         }
     }
 

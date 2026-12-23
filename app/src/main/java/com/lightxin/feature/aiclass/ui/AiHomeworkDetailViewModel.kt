@@ -35,7 +35,7 @@ class AiHomeworkDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: AiClassRepository,
 ) : ViewModel() {
-    private val cwId: String = savedStateHandle["cwId"] ?: ""
+    private var currentCwId: String = savedStateHandle["cwId"] ?: ""
     private val _uiState = MutableStateFlow(AiHomeworkDetailUiState())
     val uiState: StateFlow<AiHomeworkDetailUiState> = _uiState
     private val recovery = FifMappingRecovery(repository::resetFifSession)
@@ -46,8 +46,19 @@ class AiHomeworkDetailViewModel @Inject constructor(
 
     fun retryMapping() { viewModelScope.launch { recovery.retry() } }
 
+    fun load(cwId: String, classId: String) {
+        if (cwId.isBlank() || classId.isBlank()) return
+        if (cwId == currentCwId && classId == teachClassId && (_uiState.value.detail != null || _uiState.value.isLoading)) {
+            return
+        }
+        currentCwId = cwId
+        _uiState.value = AiHomeworkDetailUiState(isLoading = true)
+        load(classId)
+    }
+
     fun load(classId: String) {
-        if (classId.isBlank() || cwId.isBlank()) return
+        val targetCwId = currentCwId
+        if (classId.isBlank() || targetCwId.isBlank()) return
         teachClassId = classId
         val version = ++loadVersion
         currentPage = 1
@@ -57,7 +68,7 @@ class AiHomeworkDetailViewModel @Inject constructor(
         }
         viewModelScope.launch {
             recovery.execute(FifOperation.HOMEWORK_DETAIL,
-                request = { repository.getHomeworkDetail(cwId, classId) },
+                request = { repository.getHomeworkDetail(targetCwId, classId) },
                 isCurrent = { loadVersion == version },
             ) { result ->
                 val detail = result.getOrNull()
@@ -71,9 +82,10 @@ class AiHomeworkDetailViewModel @Inject constructor(
     }
 
     private fun loadWorks(detail: AiHomeworkDetail, classId: String, page: Int, version: Int) {
+        val targetCwId = currentCwId
         viewModelScope.launch {
             recovery.execute(FifOperation.WORKS_MORE,
-                request = { repository.getStuWorkList(cwId, classId, detail.cwDeadlineFormat, page = page) },
+                request = { repository.getStuWorkList(targetCwId, classId, detail.cwDeadlineFormat, page = page) },
                 isCurrent = { loadVersion == version },
             ) { result ->
                 val works = result.getOrNull()
@@ -107,11 +119,12 @@ class AiHomeworkDetailViewModel @Inject constructor(
     fun submitHomework(text: String) {
         if (text.isBlank() || _uiState.value.isSubmitting || mappingRecovery.value.failure != null) return
         val classId = teachClassId
+        val targetCwId = currentCwId
         val version = loadVersion
         _uiState.update { it.copy(isSubmitting = true, submitResult = null) }
         viewModelScope.launch {
             recovery.execute(FifOperation.SUBMIT_HOMEWORK,
-                request = { repository.submitHomework(cwId, classId, text) },
+                request = { repository.submitHomework(targetCwId, classId, text) },
                 isCurrent = { loadVersion == version },
             ) { result ->
                 _uiState.update {
