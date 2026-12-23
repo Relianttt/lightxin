@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.Icon
@@ -35,6 +36,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,11 +48,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.lightxin.core.designsystem.component.LocalLxWindowWidthClass
 import com.lightxin.core.designsystem.component.LxCard
+import com.lightxin.core.designsystem.component.LxContentContainer
 import com.lightxin.core.designsystem.component.LxDialog
 import com.lightxin.core.designsystem.component.LxDialogConfirmTone
 import com.lightxin.core.designsystem.component.LxMenuDivider
 import com.lightxin.core.designsystem.component.LxMenuRow
+import com.lightxin.core.designsystem.component.LxPaneEmptyState
+import com.lightxin.core.designsystem.component.LxTwoPaneScaffold
+import com.lightxin.core.designsystem.component.LxWindowWidthClass
+import com.lightxin.feature.about.ui.AboutScreen
 import com.lightxin.core.designsystem.theme.LxCream
 import com.lightxin.core.designsystem.theme.LxInk
 import com.lightxin.core.designsystem.theme.LxInkGhost
@@ -82,111 +90,145 @@ fun ProfileScreen(
         }
     }
     var showLogoutDialog by remember { mutableStateOf(false) }
+    var showAboutInPane by rememberSaveable { mutableStateOf(false) }
+    val widthClass = LocalLxWindowWidthClass.current
+    val supportsTwoPane = widthClass.supportsTwoPane
+    val isMedium = widthClass == LxWindowWidthClass.Medium
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
-            .padding(top = 24.dp, bottom = 28.dp), // 状态栏 ↔ 页标题 24dp
-    ) {
-        // ── 顶部标题（陶土衬线；本屏陶土色用法 1/2，头像字色用法 2/2）──
-        Text(
-            text = "我的",
-            fontFamily = NewsreaderDisplay,
-            fontWeight = FontWeight.Medium,
-            fontSize = 28.sp,
-            lineHeight = 34.sp,
-            letterSpacing = (-0.3).sp,
-            color = LxTerra,
-            modifier = Modifier.padding(start = 4.dp),
-        )
+    val profileListContent: @Composable (Modifier) -> Unit = { contentModifier ->
+        Column(
+            modifier = contentModifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(top = 24.dp, bottom = 28.dp), // 状态栏 ↔ 页标题 24dp
+        ) {
+            // ── 顶部标题（陶土衬线；本屏陶土色用法 1/2，头像字色用法 2/2）──
+            Text(
+                text = "我的",
+                fontFamily = NewsreaderDisplay,
+                fontWeight = FontWeight.Medium,
+                fontSize = 28.sp,
+                lineHeight = 34.sp,
+                letterSpacing = (-0.3).sp,
+                color = LxTerra,
+                modifier = Modifier.padding(start = 4.dp),
+            )
 
-        Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
-        // ── 用户信息卡 ──
-        LxCard {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 22.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                AvatarRing(userName = uiState.userName)
-                Spacer(modifier = Modifier.width(16.dp))
-                Column {
-                    Text(
-                        text = uiState.userName.ifBlank { "未知用户" },
-                        fontFamily = NewsreaderLarge,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 20.sp,
-                        lineHeight = 24.sp,
-                        color = LxInk,
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = uiState.userCode.ifBlank { "---" },
-                        fontSize = 13.sp,
-                        color = LxInkMuted,
-                    )
+            // ── 用户信息卡 ──
+            LxCard {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 22.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AvatarRing(userName = uiState.userName)
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Column {
+                        Text(
+                            text = uiState.userName.ifBlank { "未知用户" },
+                            fontFamily = NewsreaderLarge,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 20.sp,
+                            lineHeight = 24.sp,
+                            color = LxInk,
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = uiState.userCode.ifBlank { "---" },
+                            fontSize = 13.sp,
+                            color = LxInkMuted,
+                        )
+                    }
                 }
             }
-        }
 
-        // 两个功能组之间 6dp 额外 spacer（合计 22dp，自然分组，无需 section label）
-        Spacer(modifier = Modifier.height(22.dp))
+            // 两个功能组之间 6dp 额外 spacer（合计 22dp，自然分组，无需 section label）
+            Spacer(modifier = Modifier.height(22.dp))
 
-        // ── 功能列表（单卡多行） ──
-        LxCard {
-            Column {
-                ProfileMenuRow(
-                    icon = Icons.Outlined.Groups,
-                    title = "学工在线",
-                    onClick = onNavigateCheckin,
-                )
-                MenuDivider()
-                ProfileMenuRow(
-                    icon = Icons.Outlined.School,
-                    title = "AI课堂",
-                    onClick = onNavigateAiClass,
-                )
-                if (uiState.advancedEnabled) {
+            // ── 功能列表（单卡多行） ──
+            LxCard {
+                Column {
+                    ProfileMenuRow(
+                        icon = Icons.Outlined.Groups,
+                        title = "学工在线",
+                        onClick = onNavigateCheckin,
+                    )
                     MenuDivider()
                     ProfileMenuRow(
-                        icon = Icons.Outlined.Route,
-                        title = "路线模拟",
-                        onClick = onNavigateRouteSimulation,
+                        icon = Icons.Outlined.School,
+                        title = "AI课堂",
+                        onClick = onNavigateAiClass,
+                    )
+                    if (uiState.advancedEnabled) {
+                        MenuDivider()
+                        ProfileMenuRow(
+                            icon = Icons.Outlined.Route,
+                            title = "路线模拟",
+                            onClick = onNavigateRouteSimulation,
+                        )
+                    }
+                    MenuDivider()
+                    ProfileMenuRow(
+                        icon = Icons.Outlined.Apps,
+                        title = "更多功能",
+                        onClick = onNavigateMore,
                     )
                 }
-                MenuDivider()
+            }
+
+            Spacer(modifier = Modifier.height(22.dp))
+
+            // ── 其他组 ──
+            LxCard {
                 ProfileMenuRow(
-                    icon = Icons.Outlined.Apps,
-                    title = "更多功能",
-                    onClick = onNavigateMore,
+                    icon = Icons.Outlined.Info,
+                    title = "关于轻小信",
+                    hint = uiState.updateHint ?: versionName.takeIf { it.isNotBlank() }?.let { "v$it" },
+                    hintHighlight = uiState.updateHint != null,
+                    selected = supportsTwoPane && showAboutInPane,
+                    onClick = {
+                        if (supportsTwoPane) {
+                            showAboutInPane = true
+                        } else {
+                            onNavigateAbout()
+                        }
+                    },
                 )
             }
-        }
 
-        Spacer(modifier = Modifier.height(22.dp))
+            Spacer(modifier = Modifier.height(28.dp))
 
-        // ── 其他组 ──
-        LxCard {
-            ProfileMenuRow(
-                icon = Icons.Outlined.Info,
-                title = "关于轻小信",
-                hint = uiState.updateHint ?: versionName.takeIf { it.isNotBlank() }?.let { "v$it" },
-                hintHighlight = uiState.updateHint != null,
-                onClick = onNavigateAbout,
+            // ── 退出登录（陶土轮廓按钮，与登录的"实心陶土"做视觉区分）──
+            LogoutOutlinedButton(
+                isLoggingOut = uiState.isLoggingOut,
+                onClick = { showLogoutDialog = true },
             )
         }
+    }
 
-        Spacer(modifier = Modifier.height(28.dp))
-
-        // ── 退出登录（陶土轮廓按钮，与登录的"实心陶土"做视觉区分）──
-        LogoutOutlinedButton(
-            isLoggingOut = uiState.isLoggingOut,
-            onClick = { showLogoutDialog = true },
+    when {
+        supportsTwoPane -> LxTwoPaneScaffold(
+            paneKey = showAboutInPane,
+            leftPane = { profileListContent(Modifier) },
+            rightPane = { showingAbout ->
+                if (showingAbout) {
+                    AboutScreen(onBack = { showAboutInPane = false })
+                } else {
+                    LxPaneEmptyState(
+                        icon = Icons.Outlined.Person,
+                        title = "选择一项操作",
+                        subtitle = "关于轻小信将在此直接展开",
+                    )
+                }
+            },
+            modifier = modifier,
         )
+        isMedium -> LxContentContainer(modifier = modifier) { profileListContent(Modifier) }
+        else -> profileListContent(modifier)
     }
 
     if (showLogoutDialog) {
@@ -234,6 +276,7 @@ private fun ProfileMenuRow(
     title: String,
     hint: String? = null,
     hintHighlight: Boolean = false,
+    selected: Boolean = false,
     onClick: () -> Unit,
 ) {
     LxMenuRow(
@@ -242,6 +285,7 @@ private fun ProfileMenuRow(
         hint = hint,
         hintColor = if (hintHighlight) LxTerra else LxInkMuted,
         hintHighlight = hintHighlight,
+        selected = selected,
         onClick = onClick,
     )
 }

@@ -48,6 +48,12 @@ import com.lightxin.core.designsystem.component.LxStatus
 import com.lightxin.core.designsystem.component.LxStatusLine
 import com.lightxin.core.designsystem.component.LxTone
 import com.lightxin.core.designsystem.component.lxHeaderCollapsed
+import com.lightxin.core.designsystem.component.LocalInDetailPane
+import com.lightxin.core.designsystem.component.LocalLxWindowWidthClass
+import com.lightxin.core.designsystem.component.LxContentContainer
+import com.lightxin.core.designsystem.component.LxWindowWidthClass
+import com.lightxin.core.designsystem.component.lxScreenContainerColor
+import com.lightxin.core.designsystem.component.lxScreenWindowInsets
 import com.lightxin.core.designsystem.theme.LxCanvas
 import com.lightxin.core.designsystem.theme.LxCategoryColors
 import com.lightxin.core.designsystem.theme.LxMotion
@@ -75,9 +81,13 @@ fun CreditScreen(
     val uiState by viewModel.uiState.collectAsState()
     val listState = rememberLazyListState()
 
+    val inDetailPane = LocalInDetailPane.current
+    val isWide = LocalLxWindowWidthClass.current != LxWindowWidthClass.Compact
+
     Scaffold(
         modifier = modifier,
-        containerColor = LxCanvas,
+        containerColor = lxScreenContainerColor(),
+        contentWindowInsets = lxScreenWindowInsets(),
         topBar = {
             LxNavBar(
                 onBack = onBack,
@@ -86,21 +96,27 @@ fun CreditScreen(
             )
         },
     ) { padding ->
-        when {
-            uiState.isLoading -> LxSkeletonList(count = 5, modifier = Modifier.padding(padding))
-            uiState.error != null -> Box(
-                modifier = Modifier.padding(padding).fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                LxErrorState(message = uiState.error!!, onRetry = viewModel::retry)
+        val content: @Composable () -> Unit = {
+            when {
+                uiState.isLoading -> LxSkeletonList(count = 5)
+                uiState.error != null -> Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LxErrorState(message = uiState.error!!, onRetry = viewModel::retry)
+                }
+                else -> CreditContent(
+                    uiState = uiState,
+                    listState = listState,
+                    onRecordClick = viewModel::onRecordClick,
+                    onRetry = viewModel::retry,
+                )
             }
-            else -> CreditContent(
-                uiState = uiState,
-                listState = listState,
-                onRecordClick = viewModel::onRecordClick,
-                onRetry = viewModel::retry,
-                modifier = Modifier.padding(padding),
-            )
+        }
+        if (!inDetailPane && isWide) {
+            LxContentContainer(modifier = Modifier.padding(padding)) { content() }
+        } else {
+            Box(modifier = Modifier.padding(padding).fillMaxSize()) { content() }
         }
     }
 

@@ -698,6 +698,7 @@ fun LightXinNavHost(
                 onNavigateWater = {
                     navController.navigate(Routes.WATER_HOME) { launchSingleTop = true }
                 },
+                onRelogin = onSessionRelogin,
             )
         }
 

@@ -47,7 +47,13 @@ import com.lightxin.R
 import com.lightxin.core.designsystem.component.LxCard
 import com.lightxin.core.designsystem.component.LxDialog
 import com.lightxin.core.designsystem.component.LxDialogConfirmTone
+import com.lightxin.core.designsystem.component.LocalInDetailPane
+import com.lightxin.core.designsystem.component.LocalLxWindowWidthClass
+import com.lightxin.core.designsystem.component.LxContentContainer
 import com.lightxin.core.designsystem.component.LxTopBar
+import com.lightxin.core.designsystem.component.LxWindowWidthClass
+import com.lightxin.core.designsystem.component.lxScreenContainerColor
+import com.lightxin.core.designsystem.component.lxScreenWindowInsets
 import com.lightxin.core.designsystem.theme.LxCream
 import com.lightxin.core.designsystem.theme.LxInk
 import com.lightxin.core.designsystem.theme.LxInkMuted
@@ -65,46 +71,55 @@ fun AboutScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var showConfirmDialog by remember { mutableStateOf(false) }
+    val inDetailPane = LocalInDetailPane.current
+    val isWide = LocalLxWindowWidthClass.current != LxWindowWidthClass.Compact
 
     Scaffold(
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = lxScreenContainerColor(),
+        contentWindowInsets = lxScreenWindowInsets(),
         topBar = { LxTopBar(title = "关于轻小信", onBack = onBack) },
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(top = 16.dp, bottom = 28.dp),
-        ) {
-            BrandCard(versionName = uiState.versionName)
+        val body: @Composable () -> Unit = {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp)
+                    .padding(top = 16.dp, bottom = 28.dp),
+            ) {
+                BrandCard(versionName = uiState.versionName)
 
-            Spacer(modifier = Modifier.height(22.dp))
+                Spacer(modifier = Modifier.height(22.dp))
 
-            LxCard {
-                Column {
-                    UpdateCheckRow(
-                        state = uiState.updateCheckState,
-                        onCheck = { viewModel.checkForUpdate() },
-                        onDownload = { viewModel.downloadUpdate() },
-                    )
-                    CardDivider()
-                    DeveloperToggleRow(
-                        enabled = uiState.advancedEnabled,
-                        onCheckedChange = { checked ->
-                            if (checked && !uiState.advancedEnabled) {
-                                showConfirmDialog = true
-                            } else if (!checked) {
-                                viewModel.setAdvancedEnabled(false)
-                            }
-                        },
-                    )
-                    CardDivider()
-                    GitHubRow()
+                LxCard {
+                    Column {
+                        UpdateCheckRow(
+                            state = uiState.updateCheckState,
+                            onCheck = { viewModel.checkForUpdate() },
+                            onDownload = { viewModel.downloadUpdate() },
+                        )
+                        CardDivider()
+                        DeveloperToggleRow(
+                            enabled = uiState.advancedEnabled,
+                            onCheckedChange = { checked ->
+                                if (checked && !uiState.advancedEnabled) {
+                                    showConfirmDialog = true
+                                } else if (!checked) {
+                                    viewModel.setAdvancedEnabled(false)
+                                }
+                            },
+                        )
+                        CardDivider()
+                        GitHubRow()
+                    }
                 }
             }
+        }
+        if (!inDetailPane && isWide) {
+            LxContentContainer(modifier = Modifier.padding(padding)) { body() }
+        } else {
+            androidx.compose.foundation.layout.Box(modifier = Modifier.padding(padding)) { body() }
         }
     }
 

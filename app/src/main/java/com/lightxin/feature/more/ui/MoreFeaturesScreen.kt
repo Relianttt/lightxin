@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.BatterySaver
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Event
@@ -37,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,12 +50,17 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.lightxin.core.designsystem.component.LocalLxWindowWidthClass
+import com.lightxin.core.designsystem.component.LxContentContainer
 import com.lightxin.core.designsystem.component.LxGroupCard
 import com.lightxin.core.designsystem.component.LxGroupDivider
 import com.lightxin.core.designsystem.component.LxMenuRow
 import com.lightxin.core.designsystem.component.LxNavBar
 import com.lightxin.core.designsystem.component.LxPageHeader
+import com.lightxin.core.designsystem.component.LxPaneEmptyState
 import com.lightxin.core.designsystem.component.LxSwitch
+import com.lightxin.core.designsystem.component.LxTwoPaneScaffold
+import com.lightxin.core.designsystem.component.LxWindowWidthClass
 import com.lightxin.core.designsystem.component.lxHeaderCollapsed
 import com.lightxin.core.designsystem.theme.LxCanvas
 import com.lightxin.core.designsystem.theme.LxDanger
@@ -61,6 +68,11 @@ import com.lightxin.core.designsystem.theme.LxText
 import com.lightxin.core.designsystem.theme.LxTextFaint
 import com.lightxin.core.designsystem.theme.LxTextMuted
 import com.lightxin.core.designsystem.theme.LxTextSecondary
+import com.lightxin.feature.credit.ui.CreditScreen
+import com.lightxin.feature.exam.ui.ExamScheduleScreen
+import com.lightxin.feature.labor.ui.LaborSummaryScreen
+
+private enum class MoreRightPane { LABOR, EXAM_SCHEDULE, CREDIT }
 
 @Composable
 fun MoreFeaturesScreen(
@@ -72,6 +84,7 @@ fun MoreFeaturesScreen(
     onNavigateLeave: () -> Unit,
     onNavigateRepair: () -> Unit,
     onNavigateWater: () -> Unit,
+    onRelogin: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -82,6 +95,10 @@ fun MoreFeaturesScreen(
     var permissionRefreshTick by remember { mutableIntStateOf(0) }
     val lifecycleOwner = LocalLifecycleOwner.current
     val listState = rememberLazyListState()
+    val widthClass = LocalLxWindowWidthClass.current
+    val supportsTwoPane = widthClass.supportsTwoPane
+    val isMedium = widthClass == LxWindowWidthClass.Medium
+    var selectedPane by rememberSaveable { mutableStateOf<MoreRightPane?>(null) }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -96,110 +113,163 @@ fun MoreFeaturesScreen(
     val exactAlarmGranted = permissionRefreshTick.let { context.canScheduleExactAlarmsCompat() }
     val batteryOptimizationIgnored = permissionRefreshTick.let { context.isIgnoringBatteryOptimizationsCompat() }
 
-    Scaffold(
-        modifier = modifier,
-        containerColor = LxCanvas,
-        topBar = {
-            LxNavBar(
-                onBack = onBack,
-                title = "更多功能",
-                collapsed = listState.lxHeaderCollapsed(),
-            )
-        },
-    ) { padding ->
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.padding(padding).fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            item(key = "header") {
-                LxPageHeader(
+    val leftScaffold: @Composable (Modifier) -> Unit = { scaffoldModifier ->
+        Scaffold(
+            modifier = scaffoldModifier,
+            containerColor = LxCanvas,
+            topBar = {
+                LxNavBar(
+                    onBack = onBack,
+                    backLabel = if (supportsTwoPane) "我的" else null,
                     title = "更多功能",
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                    collapsed = listState.lxHeaderCollapsed(),
                 )
-            }
-
-            item(key = "services") {
-                LxGroupCard {
-                    MoreMenuRow(
-                        icon = Icons.Outlined.WorkHistory,
-                        title = "劳动教育",
-                        onClick = onNavigateLabor,
-                    )
-                    LxGroupDivider(startIndent = 48.dp)
-                    MoreMenuRow(
-                        icon = Icons.Outlined.Grading,
-                        title = "考试成绩",
-                        onClick = onNavigateExam,
-                    )
-                    LxGroupDivider(startIndent = 48.dp)
-                    MoreMenuRow(
-                        icon = Icons.Outlined.Event,
-                        title = "考试安排",
-                        onClick = onNavigateExamSchedule,
-                    )
-                    LxGroupDivider(startIndent = 48.dp)
-                    MoreMenuRow(
-                        icon = Icons.Outlined.EmojiEvents,
-                        title = "素质学分",
-                        onClick = onNavigateCredit,
-                    )
-                    LxGroupDivider(startIndent = 48.dp)
-                    MoreMenuRow(
-                        icon = Icons.Outlined.EventNote,
-                        title = "请假",
-                        onClick = onNavigateLeave,
-                    )
-                    LxGroupDivider(startIndent = 48.dp)
-                    MoreMenuRow(
-                        icon = Icons.Outlined.HomeRepairService,
-                        title = "报修",
-                        onClick = onNavigateRepair,
-                    )
-                    LxGroupDivider(startIndent = 48.dp)
-                    MoreMenuRow(
-                        icon = Icons.Outlined.WaterDrop,
-                        title = "趣智校园",
-                        onClick = onNavigateWater,
-                    )
-                }
-            }
-
-            item(key = "notifications") {
-                LxGroupCard {
-                    LiveNotificationRow(
-                        enabled = liveNotificationEnabled,
-                        onCheckedChange = { enabled ->
-                            liveNotificationEnabled = enabled
-                            prefs.edit().putBoolean(KEY_LIVE_NOTIFICATION_ENABLED, enabled).apply()
-                        },
-                    )
-                    if (liveNotificationEnabled) {
-                        LxGroupDivider(startIndent = 48.dp)
-                        MoreMenuRow(
-                            icon = Icons.Outlined.Alarm,
-                            title = "精确闹钟权限",
-                            trailing = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                                if (exactAlarmGranted) "已授权" else "未授权"
-                            } else {
-                                "无需授权"
-                            },
-                            trailingColor = if (exactAlarmGranted) LxTextFaint else LxDanger,
-                            onClick = { context.openExactAlarmSettings() },
+            },
+        ) { padding ->
+            val listContent: @Composable () -> Unit = {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 32.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    item(key = "header") {
+                        LxPageHeader(
+                            title = "更多功能",
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
                         )
-                        LxGroupDivider(startIndent = 48.dp)
-                        MoreMenuRow(
-                            icon = Icons.Outlined.BatterySaver,
-                            title = "电池优化白名单",
-                            trailing = if (batteryOptimizationIgnored) "已加入" else "未加入",
-                            trailingColor = if (batteryOptimizationIgnored) LxTextFaint else LxDanger,
-                            onClick = { context.openBatteryOptimizationSettings(batteryOptimizationIgnored) },
-                        )
+                    }
+
+                    item(key = "services") {
+                        LxGroupCard {
+                            MoreMenuRow(
+                                icon = Icons.Outlined.WorkHistory,
+                                title = "劳动教育",
+                                selected = supportsTwoPane && selectedPane == MoreRightPane.LABOR,
+                                onClick = {
+                                    if (supportsTwoPane) selectedPane = MoreRightPane.LABOR
+                                    else onNavigateLabor()
+                                },
+                            )
+                            LxGroupDivider(startIndent = 48.dp)
+                            MoreMenuRow(
+                                icon = Icons.Outlined.Grading,
+                                title = "考试成绩",
+                                onClick = onNavigateExam,
+                            )
+                            LxGroupDivider(startIndent = 48.dp)
+                            MoreMenuRow(
+                                icon = Icons.Outlined.Event,
+                                title = "考试安排",
+                                selected = supportsTwoPane && selectedPane == MoreRightPane.EXAM_SCHEDULE,
+                                onClick = {
+                                    if (supportsTwoPane) selectedPane = MoreRightPane.EXAM_SCHEDULE
+                                    else onNavigateExamSchedule()
+                                },
+                            )
+                            LxGroupDivider(startIndent = 48.dp)
+                            MoreMenuRow(
+                                icon = Icons.Outlined.EmojiEvents,
+                                title = "素质学分",
+                                selected = supportsTwoPane && selectedPane == MoreRightPane.CREDIT,
+                                onClick = {
+                                    if (supportsTwoPane) selectedPane = MoreRightPane.CREDIT
+                                    else onNavigateCredit()
+                                },
+                            )
+                            LxGroupDivider(startIndent = 48.dp)
+                            MoreMenuRow(
+                                icon = Icons.Outlined.EventNote,
+                                title = "请假",
+                                onClick = onNavigateLeave,
+                            )
+                            LxGroupDivider(startIndent = 48.dp)
+                            MoreMenuRow(
+                                icon = Icons.Outlined.HomeRepairService,
+                                title = "报修",
+                                onClick = onNavigateRepair,
+                            )
+                            LxGroupDivider(startIndent = 48.dp)
+                            MoreMenuRow(
+                                icon = Icons.Outlined.WaterDrop,
+                                title = "趣智校园",
+                                onClick = onNavigateWater,
+                            )
+                        }
+                    }
+
+                    item(key = "notifications") {
+                        LxGroupCard {
+                            LiveNotificationRow(
+                                enabled = liveNotificationEnabled,
+                                onCheckedChange = { enabled ->
+                                    liveNotificationEnabled = enabled
+                                    prefs.edit().putBoolean(KEY_LIVE_NOTIFICATION_ENABLED, enabled).apply()
+                                },
+                            )
+                            if (liveNotificationEnabled) {
+                                LxGroupDivider(startIndent = 48.dp)
+                                MoreMenuRow(
+                                    icon = Icons.Outlined.Alarm,
+                                    title = "精确闹钟权限",
+                                    trailing = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                        if (exactAlarmGranted) "已授权" else "未授权"
+                                    } else {
+                                        "无需授权"
+                                    },
+                                    trailingColor = if (exactAlarmGranted) LxTextFaint else LxDanger,
+                                    onClick = { context.openExactAlarmSettings() },
+                                )
+                                LxGroupDivider(startIndent = 48.dp)
+                                MoreMenuRow(
+                                    icon = Icons.Outlined.BatterySaver,
+                                    title = "电池优化白名单",
+                                    trailing = if (batteryOptimizationIgnored) "已加入" else "未加入",
+                                    trailingColor = if (batteryOptimizationIgnored) LxTextFaint else LxDanger,
+                                    onClick = { context.openBatteryOptimizationSettings(batteryOptimizationIgnored) },
+                                )
+                            }
+                        }
                     }
                 }
             }
+            if (isMedium) {
+                LxContentContainer(modifier = Modifier.padding(padding)) { listContent() }
+            } else {
+                androidx.compose.foundation.layout.Box(modifier = Modifier.padding(padding).fillMaxSize()) {
+                    listContent()
+                }
+            }
         }
+    }
+
+    if (supportsTwoPane) {
+        LxTwoPaneScaffold(
+            paneKey = selectedPane,
+            leftPane = { leftScaffold(Modifier) },
+            rightPane = { pane ->
+                when (pane) {
+                    MoreRightPane.LABOR -> LaborSummaryScreen(
+                        onBack = { selectedPane = null },
+                        onRelogin = onRelogin,
+                    )
+                    MoreRightPane.EXAM_SCHEDULE -> ExamScheduleScreen(
+                        onBack = { selectedPane = null },
+                    )
+                    MoreRightPane.CREDIT -> CreditScreen(
+                        onBack = { selectedPane = null },
+                    )
+                    null -> LxPaneEmptyState(
+                        icon = Icons.Outlined.Apps,
+                        title = "选择一项校园服务",
+                        subtitle = "劳动教育、考试安排与素质学分将在此直接展开",
+                    )
+                }
+            },
+            modifier = modifier,
+        )
+    } else {
+        leftScaffold(modifier)
     }
 }
 
@@ -259,12 +329,14 @@ private fun MoreMenuRow(
     onClick: () -> Unit,
     trailing: String? = null,
     trailingColor: Color = LxTextFaint,
+    selected: Boolean = false,
 ) {
     LxMenuRow(
         icon = icon,
         title = title,
         hint = trailing,
         hintColor = trailingColor,
+        selected = selected,
         onClick = onClick,
     )
 }

@@ -62,6 +62,12 @@ import com.lightxin.core.designsystem.component.RecoveryPrimary
 import com.lightxin.core.designsystem.component.ServiceErrorCard
 import com.lightxin.core.designsystem.component.lxHeaderCollapsed
 import com.lightxin.core.designsystem.component.lxToneColor
+import com.lightxin.core.designsystem.component.LocalInDetailPane
+import com.lightxin.core.designsystem.component.LocalLxWindowWidthClass
+import com.lightxin.core.designsystem.component.LxContentContainer
+import com.lightxin.core.designsystem.component.LxWindowWidthClass
+import com.lightxin.core.designsystem.component.lxScreenContainerColor
+import com.lightxin.core.designsystem.component.lxScreenWindowInsets
 import com.lightxin.core.designsystem.theme.LxCanvas
 import com.lightxin.core.designsystem.theme.LxCategoryColors
 import com.lightxin.core.designsystem.theme.LxMotion
@@ -92,9 +98,13 @@ fun LaborSummaryScreen(
     val hasContent = uiState.hoursSummary != null || uiState.activities.isNotEmpty()
     val authExpiredDetail = uiState.authExpiredDetail
 
+    val inDetailPane = LocalInDetailPane.current
+    val isWide = LocalLxWindowWidthClass.current != LxWindowWidthClass.Compact
+
     Scaffold(
         modifier = modifier,
-        containerColor = LxCanvas,
+        containerColor = lxScreenContainerColor(),
+        contentWindowInsets = lxScreenWindowInsets(),
         topBar = {
             LxNavBar(
                 onBack = onBack,
@@ -103,39 +113,45 @@ fun LaborSummaryScreen(
             )
         },
     ) { padding ->
-        when {
-            uiState.isLoading -> LxSkeletonList(count = 5, modifier = Modifier.padding(padding))
-            // 有缓存时只挂横幅，列表照常显示；没缓存才整页替换。
-            authExpiredDetail != null && !hasContent -> Box(
-                modifier = Modifier.padding(padding).fillMaxSize()
-                    .verticalScroll(rememberScrollState()).padding(24.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                ServiceErrorCard(
-                    title = "登录已失效",
-                    primary = RecoveryPrimary.Relogin,
-                    message = "重新登录后即可查看劳动教育。",
-                    technicalDetail = authExpiredDetail,
-                    isRetrying = uiState.isRefreshing,
+        val content: @Composable () -> Unit = {
+            when {
+                uiState.isLoading -> LxSkeletonList(count = 5)
+                // 有缓存时只挂横幅，列表照常显示；没缓存才整页替换。
+                authExpiredDetail != null && !hasContent -> Box(
+                    modifier = Modifier.fillMaxSize()
+                        .verticalScroll(rememberScrollState()).padding(24.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    ServiceErrorCard(
+                        title = "登录已失效",
+                        primary = RecoveryPrimary.Relogin,
+                        message = "重新登录后即可查看劳动教育。",
+                        technicalDetail = authExpiredDetail,
+                        isRetrying = uiState.isRefreshing,
+                        onRetry = viewModel::retry,
+                        onRelogin = onRelogin,
+                    )
+                }
+                uiState.error != null && !hasContent -> Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LxErrorState(message = uiState.error!!, onRetry = viewModel::retry)
+                }
+                else -> LaborContent(
+                    uiState = uiState,
+                    listState = listState,
+                    onActivityClick = viewModel::onRecordClick,
+                    onLoadMore = viewModel::loadMore,
                     onRetry = viewModel::retry,
                     onRelogin = onRelogin,
                 )
             }
-            uiState.error != null && !hasContent -> Box(
-                modifier = Modifier.padding(padding).fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                LxErrorState(message = uiState.error!!, onRetry = viewModel::retry)
-            }
-            else -> LaborContent(
-                uiState = uiState,
-                listState = listState,
-                onActivityClick = viewModel::onRecordClick,
-                onLoadMore = viewModel::loadMore,
-                onRetry = viewModel::retry,
-                onRelogin = onRelogin,
-                modifier = Modifier.padding(padding),
-            )
+        }
+        if (!inDetailPane && isWide) {
+            LxContentContainer(modifier = Modifier.padding(padding)) { content() }
+        } else {
+            Box(modifier = Modifier.padding(padding).fillMaxSize()) { content() }
         }
     }
 
