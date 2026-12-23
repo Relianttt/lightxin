@@ -3,6 +3,7 @@ package com.lightxin.feature.login.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lightxin.core.auth.RememberedLoginStore
+import com.lightxin.feature.exam.data.ExamScheduleRepository
 import com.lightxin.feature.login.data.LoginRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +25,7 @@ data class LoginUiState(
 class LoginViewModel @Inject constructor(
     private val loginRepository: LoginRepository,
     private val rememberedLoginStore: RememberedLoginStore,
+    private val examScheduleRepository: ExamScheduleRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LoginUiState())
@@ -80,6 +82,7 @@ class LoginViewModel @Inject constructor(
                         password = state.password,
                         remember = state.rememberPassword,
                     )
+                    examScheduleRepository.warmUpAfterLoginAsync(state.userCode, state.password)
                     _uiState.update { it.copy(isLoading = false, loginSuccess = true) }
                 },
                 onFailure = { e ->

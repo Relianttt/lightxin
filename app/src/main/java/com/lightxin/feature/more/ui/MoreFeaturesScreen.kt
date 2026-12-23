@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.BatterySaver
 import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.EventNote
 import androidx.compose.material.icons.outlined.Grading
 import androidx.compose.material.icons.outlined.HomeRepairService
@@ -66,6 +67,7 @@ fun MoreFeaturesScreen(
     onBack: () -> Unit,
     onNavigateLabor: () -> Unit,
     onNavigateExam: () -> Unit,
+    onNavigateExamSchedule: () -> Unit = {},
     onNavigateCredit: () -> Unit,
     onNavigateLeave: () -> Unit,
     onNavigateRepair: () -> Unit,
@@ -130,6 +132,12 @@ fun MoreFeaturesScreen(
                         icon = Icons.Outlined.Grading,
                         title = "考试成绩",
                         onClick = onNavigateExam,
+                    )
+                    LxGroupDivider(startIndent = 48.dp)
+                    MoreMenuRow(
+                        icon = Icons.Outlined.Event,
+                        title = "考试安排",
+                        onClick = onNavigateExamSchedule,
                     )
                     LxGroupDivider(startIndent = 48.dp)
                     MoreMenuRow(

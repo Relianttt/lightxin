@@ -11,6 +11,10 @@ import com.lightxin.feature.aiclass.data.AiClassSessionGuard
 import com.lightxin.feature.aiclass.data.AiClassRepository
 import com.lightxin.feature.aiclass.data.AiClassMemoryStore
 import com.lightxin.feature.checkin.domain.CheckinTask
+import com.lightxin.feature.exam.data.ExamScheduleRepository
+import com.lightxin.feature.exam.data.ExamScheduleSyncResult
+import com.lightxin.feature.exam.domain.ParsedExamItem
+import com.lightxin.feature.exam.domain.partitionExamSchedule
 import com.lightxin.feature.holiday.data.HolidayRepository
 import com.lightxin.feature.holiday.domain.HolidayTask
 import com.lightxin.feature.home.domain.HomeBootstrap
@@ -45,6 +49,7 @@ data class HomeDashboardData(
     val currentWeek: Int = 0,
     val nextCheckin: CheckinTask? = null,
     val holidayTask: HolidayTask? = null,
+    val upcomingExams: List<ParsedExamItem> = emptyList(),
     val runningProgress: RunningDashboard? = null,
     val laborHours: HoursSummary? = null,
 )
@@ -68,6 +73,7 @@ enum class SessionAlert { LoginExpired, AiClassBlocked }
 class HomeViewModel @Inject constructor(
     private val homeBootstrap: HomeBootstrap,
     private val holidayRepository: HolidayRepository,
+    private val examScheduleRepository: ExamScheduleRepository,
     private val runningRepository: RunningRepository,
     private val laborRepository: LaborRepository,
     private val tokenManager: TokenManager,
@@ -91,6 +97,7 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(userName = tokenManager.getUserName().orEmpty()) }
         }
+        loadExamSchedule()
         // 立即应用 bootstrap 已有的 snapshot（若有）
         val existingBootstrap = homeBootstrap.snapshot.value
         existingBootstrap?.let { applyBootstrap(it) }
@@ -294,6 +301,30 @@ class HomeViewModel @Inject constructor(
                     subtitle = buildSubtitle(merged),
                     errors = errors,
                 )
+            }
+        }
+        launch { refreshExamScheduleSilently() }
+    }
+
+    private fun loadExamSchedule() {
+        viewModelScope.launch {
+            val cached = examScheduleRepository.readCachedSchedule()
+            if (cached != null) {
+                val upcoming = partitionExamSchedule(cached).upcoming
+                _uiState.update { current ->
+                    current.copy(dashboardData = current.dashboardData.copy(upcomingExams = upcoming))
+                }
+            }
+            refreshExamScheduleSilently()
+        }
+    }
+
+    private suspend fun refreshExamScheduleSilently() {
+        val result = examScheduleRepository.refreshWithStoredSession()
+        if (result is ExamScheduleSyncResult.Success) {
+            val upcoming = partitionExamSchedule(result.snapshot).upcoming
+            _uiState.update { current ->
+                current.copy(dashboardData = current.dashboardData.copy(upcomingExams = upcoming))
             }
         }
     }

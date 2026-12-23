@@ -50,6 +50,7 @@ object Routes {
     // Exam
     const val EXAM_SCORES = "exam/scores"
     const val EXAM_ELECTIVE = "exam/elective"
+    const val EXAM_SCHEDULE = "exam/schedule"
 
     // Credit
     const val CREDIT_OVERVIEW = "credit/overview"

@@ -59,4 +59,6 @@ object SnapshotKeys {
     const val ElectiveRecords = "exam.elective.records"
     const val ElectivePrefs = "exam.elective.prefs"
     const val ElectiveCatalog = "exam.elective.catalog"
+    const val ExamSchedule = "exam.schedule"
+    const val PortalSession = "exam.portal.session"
 }

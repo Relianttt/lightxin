@@ -46,6 +46,7 @@ import com.lightxin.feature.checkin.ui.CheckinDetailScreen
 import com.lightxin.feature.checkin.ui.CheckinListScreen
 import com.lightxin.feature.credit.ui.CreditScreen
 import com.lightxin.feature.exam.ui.ElectiveCreditsScreen
+import com.lightxin.feature.exam.ui.ExamScheduleScreen
 import com.lightxin.feature.exam.ui.ExamScreen
 import com.lightxin.feature.holiday.ui.HolidayRegisterScreen
 import com.lightxin.feature.home.ui.HomeScreen
@@ -597,6 +598,9 @@ fun LightXinNavHost(
                 onNavigateExam = {
                     navController.navigate(Routes.EXAM_SCORES) { launchSingleTop = true }
                 },
+                onNavigateExamSchedule = {
+                    navController.navigate(Routes.EXAM_SCHEDULE) { launchSingleTop = true }
+                },
                 onNavigateCredit = {
                     navController.navigate(Routes.CREDIT_OVERVIEW) { launchSingleTop = true }
                 },
@@ -719,6 +723,9 @@ fun LightXinNavHost(
         }
         composable(Routes.EXAM_ELECTIVE) {
             ElectiveCreditsScreen(onBack = { navController.popBackStack() })
+        }
+        composable(Routes.EXAM_SCHEDULE) {
+            ExamScheduleScreen(onBack = { navController.popBackStack() })
         }
 
         // Credit

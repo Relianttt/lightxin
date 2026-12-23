@@ -54,6 +54,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -77,6 +78,7 @@ import com.lightxin.core.designsystem.theme.LxSand
 import com.lightxin.core.designsystem.theme.LxTerra
 import com.lightxin.core.designsystem.theme.NewsreaderLarge
 import com.lightxin.feature.checkin.domain.CheckinTask
+import com.lightxin.feature.exam.domain.ParsedExamItem
 import com.lightxin.feature.holiday.domain.HolidayTask
 import com.lightxin.feature.home.domain.SectionSchedule
 import com.lightxin.feature.running.domain.RunningDashboard
@@ -249,6 +251,17 @@ fun HomeDashboard(
                                 navController.navigate(Routes.RUNNING_HOME) { launchSingleTop = true }
                             },
                         )
+                    }
+
+                    if (data.upcomingExams.isNotEmpty()) {
+                        StaggeredCard(play = playEntrance, index = 2) {
+                            ExamScheduleCard(
+                                exams = data.upcomingExams,
+                                onClick = {
+                                    navController.navigate(Routes.EXAM_SCHEDULE) { launchSingleTop = true }
+                                },
+                            )
+                        }
                     }
 
                     data.nextCheckin?.takeIf(::shouldShowCheckin)?.let { task ->
@@ -584,6 +597,84 @@ private fun PulseDot(color: Color) {
             .clip(CircleShape)
             .background(color),
     )
+}
+
+// ═══════════════ 考试安排（有待考场次时浮现） ═══════════════
+
+@Composable
+private fun ExamScheduleCard(exams: List<ParsedExamItem>, onClick: () -> Unit) {
+    val next = exams.firstOrNull() ?: return
+    val seatText = next.raw.seatNumber.takeIf { it.isNotBlank() }?.let { "${it} 号座" }.orEmpty()
+    val meta = listOfNotNull(
+        "${next.dateMd.replace('/', '-')} ${next.timeRange}".takeIf { next.timeRange.isNotBlank() },
+        next.raw.room.takeIf { it.isNotBlank() },
+    ).joinToString(" · ")
+    val title = if (exams.size > 1) "考试安排 · 共 ${exams.size} 场" else "考试安排"
+
+    DashboardCard(
+        title = title,
+        onClick = onClick,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (next.isUrgent) {
+                    PulseDot(color = LxTerra)
+                    Spacer(modifier = Modifier.width(10.dp))
+                }
+                Column {
+                    Text(
+                        text = next.raw.courseName,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (meta.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = meta,
+                            fontSize = 12.sp,
+                            color = LxInkMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = TextStyle(fontFeatureSettings = "tnum"),
+                        )
+                    }
+                }
+            }
+            Column(
+                modifier = Modifier.padding(start = 12.dp),
+                horizontalAlignment = Alignment.End,
+            ) {
+                val cd = next.countdownLabel()
+                if (cd.isNotBlank()) {
+                    Text(
+                        text = cd,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (next.isUrgent) LxTerra else LxInk,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
+                    )
+                }
+                if (seatText.isNotBlank()) {
+                    Text(
+                        text = seatText,
+                        fontSize = 11.5.sp,
+                        color = LxInkMuted,
+                        modifier = Modifier.padding(top = 2.dp),
+                        style = TextStyle(fontFeatureSettings = "tnum"),
+                    )
+                }
+            }
+        }
+    }
 }
 
 // ═══════════════ 节假日离返校登记 ═══════════════
