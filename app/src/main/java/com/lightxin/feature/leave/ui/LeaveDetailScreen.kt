@@ -42,8 +42,11 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
+import com.lightxin.core.designsystem.component.LocalInDetailPane
+import com.lightxin.core.designsystem.component.LocalLxWindowWidthClass
 import com.lightxin.core.designsystem.component.LxCallout
 import com.lightxin.core.designsystem.component.LxConfirmSheet
+import com.lightxin.core.designsystem.component.LxContentContainer
 import com.lightxin.core.designsystem.component.LxErrorState
 import com.lightxin.core.designsystem.component.LxGhostButton
 import com.lightxin.core.designsystem.component.LxMetaGrid
@@ -57,7 +60,10 @@ import com.lightxin.core.designsystem.component.LxStepBar
 import com.lightxin.core.designsystem.component.LxStepItem
 import com.lightxin.core.designsystem.component.LxStepState
 import com.lightxin.core.designsystem.component.LxTone
+import com.lightxin.core.designsystem.component.LxWindowWidthClass
 import com.lightxin.core.designsystem.component.lxHeaderCollapsed
+import com.lightxin.core.designsystem.component.lxScreenContainerColor
+import com.lightxin.core.designsystem.component.lxScreenWindowInsets
 import com.lightxin.core.designsystem.theme.LxCanvas
 import com.lightxin.core.designsystem.theme.LxDanger
 import com.lightxin.core.designsystem.theme.LxText
@@ -101,29 +107,39 @@ fun LeaveDetailScreen(
     }
 
     val title = uiState.detail?.let(::leaveDetailTitle) ?: "请假详情"
+    val inDetailPane = LocalInDetailPane.current
+    val isWide = LocalLxWindowWidthClass.current != LxWindowWidthClass.Compact
 
     Scaffold(
         modifier = modifier,
-        containerColor = LxCanvas,
+        containerColor = lxScreenContainerColor(),
+        contentWindowInsets = lxScreenWindowInsets(),
         topBar = { LxNavBar(onBack = onBack, title = title, collapsed = collapsed) },
         snackbarHost = { LxSnackbarHost(snackbarHostState) },
     ) { padding ->
-        when {
-            uiState.isLoading -> LxSkeletonList(count = 5, modifier = Modifier.padding(padding))
-            uiState.error != null -> Box(
-                modifier = Modifier.padding(padding).fillMaxSize().padding(24.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                LxErrorState(message = uiState.error.orEmpty(), onRetry = viewModel::retry)
+        val content: @Composable () -> Unit = {
+            when {
+                uiState.isLoading -> LxSkeletonList(count = 5)
+                uiState.error != null -> Box(
+                    modifier = Modifier.fillMaxSize().padding(24.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LxErrorState(message = uiState.error.orEmpty(), onRetry = viewModel::retry)
+                }
+                uiState.detail != null -> LeaveDetailContent(
+                    detail = uiState.detail!!,
+                    state = uiState,
+                    padding = PaddingValues(0.dp),
+                    listState = listState,
+                    onSubmitCheckIn = { checkInVisible = true },
+                    onWithdraw = { withdrawVisible = true },
+                )
             }
-            uiState.detail != null -> LeaveDetailContent(
-                detail = uiState.detail!!,
-                state = uiState,
-                padding = padding,
-                listState = listState,
-                onSubmitCheckIn = { checkInVisible = true },
-                onWithdraw = { withdrawVisible = true },
-            )
+        }
+        if (!inDetailPane && isWide) {
+            LxContentContainer(modifier = Modifier.padding(padding)) { content() }
+        } else {
+            Box(modifier = Modifier.padding(padding).fillMaxSize()) { content() }
         }
     }
 

@@ -17,6 +17,7 @@ import com.lightxin.feature.leave.domain.LeaveFormValidator
 import com.lightxin.feature.leave.domain.LeaveIdentity
 import com.lightxin.feature.leave.domain.LeaveValidationError
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -89,13 +90,25 @@ class LeaveCreateViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(LeaveCreateUiState())
     val uiState: StateFlow<LeaveCreateUiState> = _uiState.asStateFlow()
+    private var loadJob: Job? = null
 
     init {
         load()
     }
 
+    fun resetForNewSession() {
+        loadJob?.cancel()
+        _uiState.value = LeaveCreateUiState()
+        load()
+    }
+
+    fun consumeSubmitted() {
+        _uiState.update { it.copy(submitted = false) }
+    }
+
     fun load() {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, loadError = null) }
             val definitionResult = repository.getDefinitionId()
             val definitionId = definitionResult.getOrElse {

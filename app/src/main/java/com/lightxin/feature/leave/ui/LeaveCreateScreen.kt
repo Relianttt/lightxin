@@ -52,8 +52,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.lightxin.core.designsystem.component.LocalInDetailPane
+import com.lightxin.core.designsystem.component.LocalLxWindowWidthClass
 import com.lightxin.core.designsystem.component.LxBottomBar
 import com.lightxin.core.designsystem.component.LxChoiceGroup
+import com.lightxin.core.designsystem.component.LxContentContainer
 import com.lightxin.core.designsystem.component.LxDateRangeSheet
 import com.lightxin.core.designsystem.component.LxField
 import com.lightxin.core.designsystem.component.LxInput
@@ -63,6 +66,9 @@ import com.lightxin.core.designsystem.component.LxPageHeader
 import com.lightxin.core.designsystem.component.LxPrimaryButton
 import com.lightxin.core.designsystem.component.LxSelectRow
 import com.lightxin.core.designsystem.component.LxSkeletonList
+import com.lightxin.core.designsystem.component.LxWindowWidthClass
+import com.lightxin.core.designsystem.component.lxScreenContainerColor
+import com.lightxin.core.designsystem.component.lxScreenWindowInsets
 import com.lightxin.core.designsystem.component.LxTextAction
 import com.lightxin.core.designsystem.component.LxTextArea
 import com.lightxin.core.designsystem.component.lxHeaderCollapsed
@@ -87,6 +93,7 @@ fun LeaveCreateScreen(
     onBack: () -> Unit,
     onSubmitted: () -> Unit,
     modifier: Modifier = Modifier,
+    sessionKey: Int? = null,
     viewModel: LeaveCreateViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -95,6 +102,14 @@ fun LeaveCreateScreen(
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val collapsed = listState.lxHeaderCollapsed()
+    val inDetailPane = LocalInDetailPane.current
+    val isWide = LocalLxWindowWidthClass.current != LxWindowWidthClass.Compact
+
+    LaunchedEffect(sessionKey) {
+        if (sessionKey != null) {
+            viewModel.resetForNewSession()
+        }
+    }
 
     var pendingUploadKey by remember { mutableStateOf<String?>(null) }
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
@@ -161,7 +176,10 @@ fun LeaveCreateScreen(
     }
 
     LaunchedEffect(uiState.submitted) {
-        if (uiState.submitted) onSubmitted()
+        if (uiState.submitted) {
+            viewModel.consumeSubmitted()
+            onSubmitted()
+        }
     }
     LaunchedEffect(uiState.message) {
         uiState.message?.let {
@@ -172,9 +190,16 @@ fun LeaveCreateScreen(
 
     Scaffold(
         modifier = modifier,
-        containerColor = LxCanvas,
+        containerColor = lxScreenContainerColor(),
+        contentWindowInsets = lxScreenWindowInsets(),
         topBar = {
-            LxNavBar(onBack = onBack, title = "发起请假", collapsed = collapsed) {
+            LxNavBar(
+                onBack = onBack,
+                backLabel = if (inDetailPane) "关闭" else null,
+                showBackInDetailPane = inDetailPane,
+                title = "发起请假",
+                collapsed = collapsed,
+            ) {
                 LxTextAction(
                     text = "暂存",
                     onClick = { viewModel.submit(draft = true) },
@@ -196,17 +221,25 @@ fun LeaveCreateScreen(
             }
         },
     ) { padding ->
+        val wrapBody: @Composable (@Composable () -> Unit) -> Unit = { inner ->
+            if (!inDetailPane && isWide) {
+                LxContentContainer(maxWidth = 640.dp, modifier = Modifier.padding(padding)) { inner() }
+            } else {
+                Box(modifier = Modifier.padding(padding).fillMaxSize()) { inner() }
+            }
+        }
+        wrapBody {
         when {
-            uiState.isLoading -> LxSkeletonList(count = 5, modifier = Modifier.padding(padding))
+            uiState.isLoading -> LxSkeletonList(count = 5)
             uiState.loadError != null -> Box(
-                modifier = Modifier.padding(padding).fillMaxSize(),
+                modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {
                 LxErrorState(message = uiState.loadError.orEmpty(), onRetry = viewModel::load)
             }
             else -> LazyColumn(
                 state = listState,
-                modifier = Modifier.padding(padding).fillMaxSize(),
+                modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 24.dp, vertical = 2.dp),
             ) {
                 val hiddenReadonly = setOf("标题", "申请人", "班级", "编号", "学号")
@@ -296,6 +329,7 @@ fun LeaveCreateScreen(
                     )
                 }
             }
+        }
         }
     }
 }
