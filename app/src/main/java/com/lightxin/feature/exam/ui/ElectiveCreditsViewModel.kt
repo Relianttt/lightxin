@@ -110,20 +110,6 @@ class ElectiveCreditsViewModel @Inject constructor(
         _uiState.update { it.copy(activeFilter = filter) }
     }
 
-    fun toggleArtExempt() {
-        val current = _uiState.value.summary ?: return
-        viewModelScope.launch {
-            val updated = repository.setArtExempt(!current.artExempt) ?: return@launch
-            _uiState.update {
-                it.copy(
-                    catalog = updated.catalog,
-                    summary = updated.summary,
-                    recommendations = buildCatalogRecommendations(updated.catalog, updated.summary),
-                )
-            }
-        }
-    }
-
     fun updateCourseCategory(course: TakenElective, category: ElectiveCategory) {
         viewModelScope.launch {
             val updated = repository.setManualCategory(

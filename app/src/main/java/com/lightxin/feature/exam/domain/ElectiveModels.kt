@@ -80,6 +80,9 @@ data class TakenElectiveSnapshot(
 @Keep
 data class ElectivePrefs(
     val artExempt: Boolean = false,
+    val profileResolved: Boolean = false,
+    val className: String = "",
+    val collegeName: String = "",
     val categoryOverrides: Map<String, String> = emptyMap(),
 )
 

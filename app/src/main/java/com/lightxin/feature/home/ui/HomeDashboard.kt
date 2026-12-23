@@ -242,17 +242,6 @@ fun HomeDashboard(
                         )
                     }
 
-                    StaggeredCard(play = playEntrance, index = 2) {
-                        RunningCard(
-                            dashboard = data.runningProgress,
-                            isLoading = uiState.isRunningLoading,
-                            error = errors["running"],
-                            onClick = {
-                                navController.navigate(Routes.RUNNING_HOME) { launchSingleTop = true }
-                            },
-                        )
-                    }
-
                     if (data.upcomingExams.isNotEmpty()) {
                         StaggeredCard(play = playEntrance, index = 2) {
                             ExamScheduleCard(
@@ -262,6 +251,17 @@ fun HomeDashboard(
                                 },
                             )
                         }
+                    }
+
+                    StaggeredCard(play = playEntrance, index = 2) {
+                        RunningCard(
+                            dashboard = data.runningProgress,
+                            isLoading = uiState.isRunningLoading,
+                            error = errors["running"],
+                            onClick = {
+                                navController.navigate(Routes.RUNNING_HOME) { launchSingleTop = true }
+                            },
+                        )
                     }
 
                     data.nextCheckin?.takeIf(::shouldShowCheckin)?.let { task ->

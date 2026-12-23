@@ -185,4 +185,15 @@ class ElectivePlannerTest {
         }
         assertEquals("remote-mirror", result?.termLabel)
     }
+
+    @Test
+    fun `isArtExemptByProfile matches art majors and zhuanshengben only`() {
+        assertTrue(isArtExemptByProfile("动画2401班", "艺术设计学院"))
+        assertTrue(isArtExemptByProfile("视觉传达2402班", "艺术设计学院"))
+        assertTrue(isArtExemptByProfile("环境设计2301班", "艺术设计学院"))
+        assertTrue(isArtExemptByProfile("产品2401班", "艺术设计学院"))
+        assertTrue(isArtExemptByProfile("计科2501(专升本)", "计算机与软件工程学院"))
+        assertFalse(isArtExemptByProfile("机电2402班", "机械工程学院"))
+        assertFalse(isArtExemptByProfile("电信2302班", "电气与电子工程学院"))
+    }
 }

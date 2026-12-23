@@ -56,6 +56,16 @@ fun isPassedScore(score: String, gpa: String): Boolean {
     return gpa.trim().toDoubleOrNull()?.let { it > 0.0 } ?: false
 }
 
+fun isArtExemptByProfile(className: String, collegeName: String): Boolean {
+    val combined = "$className $collegeName"
+    if (combined.isBlank()) return false
+    if ("专升本" in combined || "升本" in combined) return true
+    val artMajors = listOf("动画", "产品设计", "环境设计", "视觉传达", "视传", "环艺")
+    if (artMajors.any { it in combined }) return true
+    if ("艺术" in collegeName && ("产品" in className || "环境" in className || "视觉" in className)) return true
+    return false
+}
+
 fun isElectiveCourse(score: ExamScore, index: ElectiveCatalogIndex): Boolean {
     val cat = score.category.trim()
     if ("公选" in cat || "公共选修" in cat || "通识选修" in cat || "任选" in cat) {

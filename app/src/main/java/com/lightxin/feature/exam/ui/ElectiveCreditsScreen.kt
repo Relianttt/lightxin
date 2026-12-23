@@ -62,25 +62,6 @@ fun ElectiveCreditsScreen(
                 onBack = onBack,
                 title = "公选课学分",
                 collapsed = listState.lxHeaderCollapsed(),
-                actions = {
-                    val exempt = state.summary?.artExempt == true
-                    if (state.summary != null) {
-                        Box(
-                            modifier = Modifier
-                                .padding(end = 8.dp)
-                                .clip(RoundedCornerShape(LxRadiusSm))
-                                .lxPressable(onClick = viewModel::toggleArtExempt)
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
-                        ) {
-                            Text(
-                                text = if (exempt) "恢复美育" else "美育豁免",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = LxTextSecondary,
-                            )
-                        }
-                    }
-                },
             )
         },
     ) { padding ->

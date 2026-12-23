@@ -17,8 +17,10 @@ import com.lightxin.feature.exam.domain.TakenElectiveRaw
 import com.lightxin.feature.exam.domain.TakenElectiveSnapshot
 import com.lightxin.feature.exam.domain.electiveCourseKey
 import com.lightxin.feature.exam.domain.examTermOptions
+import com.lightxin.feature.exam.domain.isArtExemptByProfile
 import com.lightxin.feature.exam.domain.isElectiveCourse
 import com.lightxin.feature.exam.domain.summarizeElectives
+import com.lightxin.feature.leave.data.LeaveRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -78,6 +80,7 @@ data class ElectiveStateSnapshot(
 class ElectiveRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val examRepository: ExamRepository,
+    private val leaveRepository: LeaveRepository,
     private val snapshotStore: SnapshotStore,
     private val accountSession: AccountSession,
     private val tokenManager: TokenManager,
@@ -189,9 +192,11 @@ class ElectiveRepository @Inject constructor(
 
         return coroutineScope {
             val catalogDeferred = async { refreshCatalogIfNeeded(account, forceCatalogRefresh) }
+            val prefsDeferred = async { resolveProfilePrefsIfNeeded(account) }
             val years = knownYears?.takeIf { it.isNotEmpty() }
                 ?: examRepository.getSchoolYears().getOrElse {
                     catalogDeferred.cancel()
+                    prefsDeferred.cancel()
                     return@coroutineScope Result.failure(it)
                 }
             val catalog = catalogDeferred.await()
@@ -199,7 +204,7 @@ class ElectiveRepository @Inject constructor(
 
             val terms = examTermOptions(years)
             if (terms.isEmpty()) {
-                val prefs = readPrefs(account)
+                val prefs = prefsDeferred.await()
                 snapshotStore.write(account, SnapshotKeys.ElectiveRecords, TakenElectiveSnapshot())
                 return@coroutineScope Result.success(
                     ElectiveStateSnapshot(
@@ -239,6 +244,7 @@ class ElectiveRepository @Inject constructor(
 
             val succeeded = perTermResults.filter { it.isSuccess }
             if (succeeded.isEmpty()) {
+                prefsDeferred.cancel()
                 val firstError = perTermResults.firstNotNullOfOrNull { it.exceptionOrNull() }
                     ?: Exception("获取公选课成绩失败")
                 return@coroutineScope Result.failure(firstError)
@@ -246,7 +252,7 @@ class ElectiveRepository @Inject constructor(
 
             val allRaw = succeeded.flatMap { it.getOrDefault(emptyList()) }
             snapshotStore.write(account, SnapshotKeys.ElectiveRecords, TakenElectiveSnapshot(allRaw))
-            val prefs = readPrefs(account)
+            val prefs = prefsDeferred.await()
             Result.success(
                 ElectiveStateSnapshot(
                     catalog = catalog,
@@ -255,6 +261,28 @@ class ElectiveRepository @Inject constructor(
                 ),
             )
         }
+    }
+
+    private suspend fun resolveProfilePrefsIfNeeded(account: AccountContext): ElectivePrefs {
+        val current = readPrefs(account)
+        if (current.profileResolved) return current
+        val defaults = runCatching {
+            val defId = leaveRepository.getDefinitionId().getOrNull() ?: return@runCatching null
+            leaveRepository.getDefaults(defId).getOrNull()
+        }.getOrNull() ?: return current
+
+        val className = defaults.get("bjmc")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty().trim()
+        val collegeName = defaults.get("yxmc")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty().trim()
+        if (className.isBlank() && collegeName.isBlank()) return current
+
+        val updated = current.copy(
+            artExempt = isArtExemptByProfile(className, collegeName),
+            profileResolved = true,
+            className = className,
+            collegeName = collegeName,
+        )
+        runCatching { snapshotStore.write(account, SnapshotKeys.ElectivePrefs, updated) }
+        return updated
     }
 
     suspend fun setArtExempt(exempt: Boolean): ElectiveStateSnapshot? {
