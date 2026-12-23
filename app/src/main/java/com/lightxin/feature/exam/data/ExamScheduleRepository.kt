@@ -12,6 +12,9 @@ import com.lightxin.feature.exam.domain.ExamScheduleItem
 import com.lightxin.feature.exam.domain.ExamScheduleSnapshot
 import com.lightxin.feature.exam.domain.PortalSessionSnapshot
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Cookie
@@ -76,6 +79,8 @@ class ExamScheduleRepository @Inject constructor(
     private val tokenManager: TokenManager,
 ) {
     private val gson = Gson()
+    private val _scheduleFlow = MutableStateFlow<ExamScheduleSnapshot?>(null)
+    val scheduleFlow: StateFlow<ExamScheduleSnapshot?> = _scheduleFlow.asStateFlow()
     private val apiClient = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
@@ -90,13 +95,17 @@ class ExamScheduleRepository @Inject constructor(
 
     suspend fun readCachedSchedule(): ExamScheduleSnapshot? {
         val account = currentAccount() ?: return null
-        return runCatching {
+        val cached = runCatching {
             snapshotStore.read<ExamScheduleSnapshot>(
                 account = account,
                 key = SnapshotKeys.ExamSchedule,
                 type = ExamScheduleSnapshot::class.java,
             )?.value
         }.getOrNull()
+        if (cached != null) {
+            _scheduleFlow.value = cached
+        }
+        return cached
     }
 
     /** 登录页主登录成功后后台异步预热门户会话与考试安排，绝不阻塞登录。 */
@@ -111,6 +120,7 @@ class ExamScheduleRepository @Inject constructor(
                 val outcome = fetchScheduleWithSession(jsessionId)
                 if (outcome is ExamScheduleSyncResult.Success) {
                     snapshotStore.write(account, SnapshotKeys.ExamSchedule, outcome.snapshot)
+                    _scheduleFlow.value = outcome.snapshot
                 }
             }
         }
@@ -135,6 +145,7 @@ class ExamScheduleRepository @Inject constructor(
         val outcome = fetchScheduleWithSession(jsessionId)
         if (outcome is ExamScheduleSyncResult.Success) {
             runCatching { snapshotStore.write(account, SnapshotKeys.ExamSchedule, outcome.snapshot) }
+            _scheduleFlow.value = outcome.snapshot
         } else if (outcome is ExamScheduleSyncResult.SessionExpired) {
             runCatching { snapshotStore.delete(account, SnapshotKeys.PortalSession) }
         }
@@ -160,6 +171,7 @@ class ExamScheduleRepository @Inject constructor(
         val outcome = fetchScheduleWithSession(jsessionId)
         if (outcome is ExamScheduleSyncResult.Success) {
             runCatching { snapshotStore.write(account, SnapshotKeys.ExamSchedule, outcome.snapshot) }
+            _scheduleFlow.value = outcome.snapshot
         }
         return outcome
     }

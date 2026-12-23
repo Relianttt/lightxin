@@ -91,10 +91,10 @@ fun ExamScheduleScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 24.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.Bottom,
                     ) {
-                        LxPageHeader("考试安排")
+                        LxPageHeader("考试安排", modifier = Modifier.weight(1f))
                         val termDisplay = state.partition?.termDisplay.orEmpty()
                         if (termDisplay.isNotBlank()) {
                             Box(
@@ -109,6 +109,8 @@ fun ExamScheduleScreen(
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = LxTextMuted,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     style = TextStyle(fontFeatureSettings = "tnum"),
                                 )
                             }

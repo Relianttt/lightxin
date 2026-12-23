@@ -97,6 +97,16 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(userName = tokenManager.getUserName().orEmpty()) }
         }
+        viewModelScope.launch {
+            examScheduleRepository.scheduleFlow.collect { snapshot ->
+                if (snapshot != null) {
+                    val upcoming = partitionExamSchedule(snapshot).upcoming
+                    _uiState.update { current ->
+                        current.copy(dashboardData = current.dashboardData.copy(upcomingExams = upcoming))
+                    }
+                }
+            }
+        }
         loadExamSchedule()
         // 立即应用 bootstrap 已有的 snapshot（若有）
         val existingBootstrap = homeBootstrap.snapshot.value
@@ -133,6 +143,7 @@ class HomeViewModel @Inject constructor(
         }
         // 探测最坏要等 12s 超时，不塞进下拉动画里
         viewModelScope.launch { checkAiClassSession() }
+        viewModelScope.launch { refreshExamScheduleSilently() }
     }
 
     /**
