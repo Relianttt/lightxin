@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -63,7 +64,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.navigation.NavHostController
+import com.lightxin.core.designsystem.component.LocalLxWindowWidthClass
 import com.lightxin.core.designsystem.component.LxSessionBanner
+import com.lightxin.core.designsystem.component.LxWindowWidthClass
 import com.lightxin.core.designsystem.component.rememberLxPullToRefreshState
 import com.lightxin.core.designsystem.component.LxCard
 import com.lightxin.core.designsystem.component.LxEmptyHint
@@ -112,6 +115,8 @@ fun HomeDashboard(
     onEntranceLeft: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val widthClass = LocalLxWindowWidthClass.current
+    val isWide = widthClass != LxWindowWidthClass.Compact
     // 首页内容被切走（换 Tab / 进二级页）即视为入场已播，回来时卡片直接就位
     DisposableEffect(Unit) { onDispose(onEntranceLeft) }
 
@@ -143,150 +148,249 @@ fun HomeDashboard(
         onRefresh = viewModel::refresh,
         modifier = modifier.fillMaxSize(),
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(top = 24.dp, bottom = 16.dp), // 状态栏与页标题之间 24dp
+                .verticalScroll(rememberScrollState()),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            // ── 问候 + 副标 ──
-            GreetingSection(
-                userName = uiState.userName,
-                subtitle = uiState.subtitle,
-                modifier = Modifier.padding(horizontal = 24.dp),
-            )
-
-            when (uiState.sessionAlert) {
-                SessionAlert.LoginExpired -> {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    MainSessionExpiredBanner(
-                        onRelogin = onRelogin,
-                        modifier = Modifier.padding(horizontal = 24.dp),
+            Column(
+                modifier = Modifier
+                    .then(
+                        if (isWide) {
+                            Modifier.widthIn(max = if (widthClass.supportsTwoPane) 960.dp else 680.dp)
+                        } else {
+                            Modifier
+                        },
                     )
+                    .fillMaxWidth()
+                    .padding(top = 24.dp, bottom = 16.dp), // 状态栏与页标题之间 24dp
+            ) {
+                // ── 问候 + 副标 ──
+                GreetingSection(
+                    userName = uiState.userName,
+                    subtitle = uiState.subtitle,
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                )
+
+                when (uiState.sessionAlert) {
+                    SessionAlert.LoginExpired -> {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        MainSessionExpiredBanner(
+                            onRelogin = onRelogin,
+                            modifier = Modifier.padding(horizontal = 24.dp),
+                        )
+                    }
+                    SessionAlert.AiClassBlocked -> {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        LxSessionBanner(
+                            title = "AI 课堂已在其他设备登录",
+                            body = "AI 课堂签到暂不可用",
+                            onAction = onRelogin,
+                            modifier = Modifier.padding(horizontal = 24.dp),
+                        )
+                    }
+                    null -> Unit
                 }
-                SessionAlert.AiClassBlocked -> {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    LxSessionBanner(
-                        title = "AI 课堂已在其他设备登录",
-                        body = "AI 课堂签到暂不可用",
-                        onAction = onRelogin,
-                        modifier = Modifier.padding(horizontal = 24.dp),
-                    )
-                }
-                null -> Unit
-            }
 
-            Spacer(modifier = Modifier.height(22.dp))
+                Spacer(modifier = Modifier.height(22.dp))
 
-            // ── 陶土横线（叙事切换：问候 → 下一节）──
-            SectionRule()
+                // ── 陶土横线（叙事切换：问候 → 下一节）──
+                SectionRule()
 
-            Spacer(modifier = Modifier.height(22.dp))
+                Spacer(modifier = Modifier.height(22.dp))
 
-            if (uiState.isLoading) {
-                // "下一节" headline 占位
-                Box(modifier = Modifier.padding(horizontal = 24.dp)) {
-                    Text(
-                        text = "正在加载…",
-                        fontFamily = NewsreaderLarge,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 22.sp,
-                        color = LxInkMuted,
-                    )
-                }
-                Spacer(modifier = Modifier.height(18.dp))
-                Column(
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    repeat(2) {
-                        LxCard {
-                            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
-                                LxSkeletonBlock(height = 14.dp, widthFraction = 0.35f)
-                                Spacer(Modifier.height(14.dp))
-                                LxSkeletonBlock(height = 16.dp, widthFraction = 0.72f)
-                                Spacer(Modifier.height(8.dp))
-                                LxSkeletonBlock(height = 12.dp, widthFraction = 0.48f)
+                if (uiState.isLoading) {
+                    // "下一节" headline 占位
+                    Box(modifier = Modifier.padding(horizontal = 24.dp)) {
+                        Text(
+                            text = "正在加载…",
+                            fontFamily = NewsreaderLarge,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 22.sp,
+                            color = LxInkMuted,
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(18.dp))
+                    if (isWide) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            HomeSkeletonCard(modifier = Modifier.weight(1.1f))
+                            HomeSkeletonCard(modifier = Modifier.weight(0.9f))
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 20.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            repeat(2) { HomeSkeletonCard() }
+                        }
+                    }
+                } else {
+                    val data = uiState.dashboardData
+                    val errors = uiState.errors
+
+                    // ── "下一节" headline（非卡片，叙事主角）──
+                    StaggeredCard(play = playEntrance, index = 0) {
+                        NextClassHeadline(
+                            courses = data.todayCourses,
+                            tomorrowFirstSection = data.tomorrowFirstSection,
+                            todayKnown = data.todayKnown,
+                            modifier = Modifier.padding(horizontal = 24.dp),
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(18.dp))
+
+                    if (isWide) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1.1f),
+                                verticalArrangement = Arrangement.spacedBy(14.dp),
+                            ) {
+                                StaggeredCard(play = playEntrance, index = 1) {
+                                    TodayCourseCard(
+                                        courses = data.todayCourses,
+                                        currentWeek = data.currentWeek,
+                                        error = errors["schedule"],
+                                        todayKnown = data.todayKnown,
+                                        syncedAt = data.scheduleSyncedAt,
+                                        onClick = { onTabSelected(1) },
+                                    )
+                                }
+
+                                if (data.upcomingExams.isNotEmpty()) {
+                                    StaggeredCard(play = playEntrance, index = 2) {
+                                        ExamScheduleCard(
+                                            exams = data.upcomingExams,
+                                            onClick = {
+                                                navController.navigate(Routes.EXAM_SCHEDULE) { launchSingleTop = true }
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+
+                            Column(
+                                modifier = Modifier.weight(0.9f),
+                                verticalArrangement = Arrangement.spacedBy(14.dp),
+                            ) {
+                                StaggeredCard(play = playEntrance, index = 2) {
+                                    RunningCard(
+                                        dashboard = data.runningProgress,
+                                        isLoading = uiState.isRunningLoading,
+                                        error = errors["running"],
+                                        onClick = {
+                                            navController.navigate(Routes.RUNNING_HOME) { launchSingleTop = true }
+                                        },
+                                    )
+                                }
+
+                                data.nextCheckin?.takeIf(::shouldShowCheckin)?.let { task ->
+                                    StaggeredCard(play = playEntrance, index = 3) {
+                                        CheckinCard(
+                                            task = task,
+                                            onClick = {
+                                                navController.navigate(Routes.CHECKIN_LIST) { launchSingleTop = true }
+                                            },
+                                        )
+                                    }
+                                }
+
+                                data.holidayTask?.takeIf(::shouldShowHoliday)?.let { task ->
+                                    StaggeredCard(play = playEntrance, index = 4) {
+                                        HolidayCard(
+                                            task = task,
+                                            onClick = {
+                                                navController.navigate(Routes.CHECKIN_LIST) { launchSingleTop = true }
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 20.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            StaggeredCard(play = playEntrance, index = 1) {
+                                TodayCourseCard(
+                                    courses = data.todayCourses,
+                                    currentWeek = data.currentWeek,
+                                    error = errors["schedule"],
+                                    todayKnown = data.todayKnown,
+                                    syncedAt = data.scheduleSyncedAt,
+                                    onClick = { onTabSelected(1) },
+                                )
+                            }
+
+                            if (data.upcomingExams.isNotEmpty()) {
+                                StaggeredCard(play = playEntrance, index = 2) {
+                                    ExamScheduleCard(
+                                        exams = data.upcomingExams,
+                                        onClick = {
+                                            navController.navigate(Routes.EXAM_SCHEDULE) { launchSingleTop = true }
+                                        },
+                                    )
+                                }
+                            }
+
+                            StaggeredCard(play = playEntrance, index = 2) {
+                                RunningCard(
+                                    dashboard = data.runningProgress,
+                                    isLoading = uiState.isRunningLoading,
+                                    error = errors["running"],
+                                    onClick = {
+                                        navController.navigate(Routes.RUNNING_HOME) { launchSingleTop = true }
+                                    },
+                                )
+                            }
+
+                            data.nextCheckin?.takeIf(::shouldShowCheckin)?.let { task ->
+                                StaggeredCard(play = playEntrance, index = 3) {
+                                    CheckinCard(
+                                        task = task,
+                                        onClick = {
+                                            navController.navigate(Routes.CHECKIN_LIST) { launchSingleTop = true }
+                                        },
+                                    )
+                                }
+                            }
+
+                            data.holidayTask?.takeIf(::shouldShowHoliday)?.let { task ->
+                                StaggeredCard(play = playEntrance, index = 4) {
+                                    HolidayCard(
+                                        task = task,
+                                        onClick = {
+                                            navController.navigate(Routes.CHECKIN_LIST) { launchSingleTop = true }
+                                        },
+                                    )
+                                }
                             }
                         }
                     }
                 }
-            } else {
-                val data = uiState.dashboardData
-                val errors = uiState.errors
-
-                // ── "下一节" headline（非卡片，叙事主角）──
-                StaggeredCard(play = playEntrance, index = 0) {
-                    NextClassHeadline(
-                        courses = data.todayCourses,
-                        tomorrowFirstSection = data.tomorrowFirstSection,
-                        todayKnown = data.todayKnown,
-                        modifier = Modifier.padding(horizontal = 24.dp),
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(18.dp))
-
-                Column(
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    StaggeredCard(play = playEntrance, index = 1) {
-                        TodayCourseCard(
-                            courses = data.todayCourses,
-                            currentWeek = data.currentWeek,
-                            error = errors["schedule"],
-                            todayKnown = data.todayKnown,
-                            syncedAt = data.scheduleSyncedAt,
-                            onClick = { onTabSelected(1) },
-                        )
-                    }
-
-                    if (data.upcomingExams.isNotEmpty()) {
-                        StaggeredCard(play = playEntrance, index = 2) {
-                            ExamScheduleCard(
-                                exams = data.upcomingExams,
-                                onClick = {
-                                    navController.navigate(Routes.EXAM_SCHEDULE) { launchSingleTop = true }
-                                },
-                            )
-                        }
-                    }
-
-                    StaggeredCard(play = playEntrance, index = 2) {
-                        RunningCard(
-                            dashboard = data.runningProgress,
-                            isLoading = uiState.isRunningLoading,
-                            error = errors["running"],
-                            onClick = {
-                                navController.navigate(Routes.RUNNING_HOME) { launchSingleTop = true }
-                            },
-                        )
-                    }
-
-                    data.nextCheckin?.takeIf(::shouldShowCheckin)?.let { task ->
-                        StaggeredCard(play = playEntrance, index = 3) {
-                            CheckinCard(
-                                task = task,
-                                onClick = {
-                                    navController.navigate(Routes.CHECKIN_LIST) { launchSingleTop = true }
-                                },
-                            )
-                        }
-                    }
-
-                    data.holidayTask?.takeIf(::shouldShowHoliday)?.let { task ->
-                        StaggeredCard(play = playEntrance, index = 4) {
-                            HolidayCard(
-                                task = task,
-                                onClick = {
-                                    navController.navigate(Routes.CHECKIN_LIST) { launchSingleTop = true }
-                                },
-                            )
-                        }
-                    }
-                }
             }
+        }
+    }
+}
+
+@Composable
+private fun HomeSkeletonCard(modifier: Modifier = Modifier) {
+    LxCard(modifier = modifier) {
+        Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
+            LxSkeletonBlock(height = 14.dp, widthFraction = 0.35f)
+            Spacer(Modifier.height(14.dp))
+            LxSkeletonBlock(height = 16.dp, widthFraction = 0.72f)
+            Spacer(Modifier.height(8.dp))
+            LxSkeletonBlock(height = 12.dp, widthFraction = 0.48f)
         }
     }
 }

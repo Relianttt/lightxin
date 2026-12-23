@@ -1,5 +1,8 @@
 package com.lightxin.feature.schedule.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,13 +12,19 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -54,21 +63,33 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.lightxin.core.designsystem.component.LocalLxWindowWidthClass
 import com.lightxin.core.designsystem.component.LxDetailRow
 import com.lightxin.core.designsystem.component.LxEmpty
 import com.lightxin.core.designsystem.component.LxError
 import com.lightxin.core.designsystem.component.LxLoading
+import com.lightxin.core.designsystem.component.LxWindowWidthClass
 import com.lightxin.core.designsystem.theme.LxCategoryColors
+import com.lightxin.core.designsystem.theme.LxHairline
 import com.lightxin.core.designsystem.theme.LxInk
 import com.lightxin.core.designsystem.theme.LxInkMuted
 import com.lightxin.core.designsystem.theme.LxInkSoft
+import com.lightxin.core.designsystem.theme.LxMotion
+import com.lightxin.core.designsystem.theme.LxPaneContainer
+import com.lightxin.core.designsystem.theme.LxRadiusPane
 import com.lightxin.core.designsystem.theme.LxTerra
 import com.lightxin.core.designsystem.theme.LxTerraGlow
+import com.lightxin.core.designsystem.theme.LxTextMuted
+import com.lightxin.core.designsystem.theme.LxTextSecondary
+import com.lightxin.core.designsystem.theme.lxPressable
 import com.lightxin.feature.schedule.domain.Course
 import com.lightxin.feature.schedule.data.local.SCHOOL_ZONE
 import java.time.Instant
@@ -106,69 +127,149 @@ fun ScheduleScreen(
     val uiState by viewModel.uiState.collectAsState()
     var selectedCourse by remember { mutableStateOf<Course?>(null) }
     val info = uiState.weekInfo
+    val widthClass = LocalLxWindowWidthClass.current
+    val isWide = widthClass != LxWindowWidthClass.Compact
+    val supportsSideDetail = widthClass.supportsTwoPane
 
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
-        Column(modifier = Modifier.padding(padding)) {
-            if (info == null) {
-                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    uiState.error?.let { LxError(message = it, onRetry = viewModel::retry) } ?: LxLoading()
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+        ) {
+            Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                if (info == null) {
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        uiState.error?.let { LxError(message = it, onRetry = viewModel::retry) } ?: LxLoading()
+                    }
+                } else {
+                    val weeks = info.weekNumbers
+                    val pagerState = rememberPagerState(
+                        initialPage = weeks.indexOf(uiState.selectedWeek).coerceAtLeast(0),
+                    ) { weeks.size }
+                    SyncPagerWithSelection(pagerState, weeks, uiState.selectedWeek, viewModel::onWeekSelected)
+
+                    WeekSelector(
+                        weeks = weeks,
+                        selectedWeek = uiState.selectedWeek,
+                        currentWeek = info.currentWeek,
+                        position = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
+                        onWeekSelected = viewModel::onWeekSelected,
+                    )
+
+                    // 同步时间只在刷新失败、正在用本地缓存时提示；联网正常时不占版面。
+                    uiState.lastSyncedAt?.takeIf { uiState.refreshError != null }?.let { syncedAt ->
+                        val time = DateTimeFormatter.ofPattern("MM月dd日 HH:mm").withZone(SCHOOL_ZONE).format(Instant.ofEpochMilli(syncedAt))
+                        Text("正在显示本地课表 · 上次同步 $time",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+                    }
+
+                    // 每周一页平铺，拖动时能看到相邻周跟着滑进来；纵向滚动放在翻页器外层，
+                    // 各周共用一个滚动位置——看着下午的课翻页，下一周也停在下午。
+                    BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        val viewportHeight = maxHeight
+                        HorizontalPager(
+                            state = pagerState,
+                            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                            beyondViewportPageCount = 1,
+                            key = { weeks[it] },
+                            verticalAlignment = Alignment.Top,
+                        ) { page ->
+                            val week = weeks[page]
+                            val data = uiState.weekData[week]
+                            if (data != null && data.courses.isNotEmpty()) {
+                                ScheduleGrid(
+                                    courses = data.courses,
+                                    weekDates = data.weekDates,
+                                    showCurrentDayIndicator = week == info.currentWeek,
+                                    onCourseClick = { course ->
+                                        selectedCourse = if (supportsSideDetail && selectedCourse == course) null else course
+                                    },
+                                    cellHeight = if (isWide) 68.dp else CELL_HEIGHT,
+                                    nameFontSize = if (isWide) 12.sp else NAME_FONT_SIZE,
+                                    nameLineHeight = if (isWide) 15.sp else NAME_LINE_HEIGHT,
+                                    roomFontSize = if (isWide) 10.5.sp else ROOM_FONT_SIZE,
+                                    roomLineHeight = if (isWide) 13.sp else ROOM_LINE_HEIGHT,
+                                )
+                            } else {
+                                // 外层是纵向滚动（高度不设上限），占位态给满一屏高度才能居中
+                                Box(modifier = Modifier.fillMaxWidth().height(viewportHeight)) {
+                                    val error = uiState.error
+                                    when {
+                                        data != null -> LxEmpty(message = "本周没有课程")
+                                        week == uiState.selectedWeek && error != null ->
+                                            LxError(message = error, onRetry = viewModel::retry)
+                                        else -> LxLoading()
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
-            } else {
-                val weeks = info.weekNumbers
-                val pagerState = rememberPagerState(
-                    initialPage = weeks.indexOf(uiState.selectedWeek).coerceAtLeast(0),
-                ) { weeks.size }
-                SyncPagerWithSelection(pagerState, weeks, uiState.selectedWeek, viewModel::onWeekSelected)
+            }
 
-                WeekSelector(
-                    weeks = weeks,
-                    selectedWeek = uiState.selectedWeek,
-                    currentWeek = info.currentWeek,
-                    position = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
-                    onWeekSelected = viewModel::onWeekSelected,
-                )
-
-                // 同步时间只在刷新失败、正在用本地缓存时提示；联网正常时不占版面。
-                uiState.lastSyncedAt?.takeIf { uiState.refreshError != null }?.let { syncedAt ->
-                    val time = DateTimeFormatter.ofPattern("MM月dd日 HH:mm").withZone(SCHOOL_ZONE).format(Instant.ofEpochMilli(syncedAt))
-                    Text("正在显示本地课表 · 上次同步 $time",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
-                }
-
-                // 每周一页平铺，拖动时能看到相邻周跟着滑进来；纵向滚动放在翻页器外层，
-                // 各周共用一个滚动位置——看着下午的课翻页，下一周也停在下午。
-                BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    val viewportHeight = maxHeight
-                    HorizontalPager(
-                        state = pagerState,
-                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-                        beyondViewportPageCount = 1,
-                        key = { weeks[it] },
-                        verticalAlignment = Alignment.Top,
-                    ) { page ->
-                        val week = weeks[page]
-                        val data = uiState.weekData[week]
-                        if (data != null && data.courses.isNotEmpty()) {
-                            ScheduleGrid(
-                                courses = data.courses,
-                                weekDates = data.weekDates,
-                                showCurrentDayIndicator = week == info.currentWeek,
-                                onCourseClick = { selectedCourse = it },
-                            )
-                        } else {
-                            // 外层是纵向滚动（高度不设上限），占位态给满一屏高度才能居中
-                            Box(modifier = Modifier.fillMaxWidth().height(viewportHeight)) {
-                                val error = uiState.error
-                                when {
-                                    data != null -> LxEmpty(message = "本周没有课程")
-                                    week == uiState.selectedWeek && error != null ->
-                                        LxError(message = error, onRetry = viewModel::retry)
-                                    else -> LxLoading()
+            if (supportsSideDetail) {
+                AnimatedVisibility(
+                    visible = selectedCourse != null,
+                    enter = fadeIn(LxMotion.enter(LxMotion.QuickFadeMs)),
+                    exit = fadeOut(LxMotion.exit(LxMotion.StateExitMs)),
+                ) {
+                    val paneShape = RoundedCornerShape(LxRadiusPane)
+                    Box(
+                        modifier = Modifier
+                            .width(320.dp)
+                            .fillMaxHeight()
+                            .statusBarsPadding()
+                            .navigationBarsPadding()
+                            .padding(start = 8.dp, top = 12.dp, end = 16.dp, bottom = 16.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(paneShape)
+                                .background(LxPaneContainer)
+                                .border(0.5.dp, LxHairline, paneShape),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = "课程详情",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = LxTextMuted,
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .lxPressable(
+                                            role = Role.Button,
+                                            shape = RoundedCornerShape(10.dp),
+                                            onClick = { selectedCourse = null },
+                                        ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Close,
+                                        contentDescription = "关闭详情",
+                                        tint = LxTextSecondary,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                            selectedCourse?.let { course ->
+                                Box(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                                    CourseDetail(course = course)
                                 }
                             }
                         }
@@ -178,14 +279,16 @@ fun ScheduleScreen(
         }
     }
 
-    selectedCourse?.let { course ->
-        ModalBottomSheet(
-            onDismissRequest = { selectedCourse = null },
-            sheetState = rememberModalBottomSheetState(),
-            containerColor = MaterialTheme.colorScheme.surface,
-            shape = MaterialTheme.shapes.medium,
-        ) {
-            CourseDetail(course = course)
+    if (!supportsSideDetail) {
+        selectedCourse?.let { course ->
+            ModalBottomSheet(
+                onDismissRequest = { selectedCourse = null },
+                sheetState = rememberModalBottomSheetState(),
+                containerColor = MaterialTheme.colorScheme.surface,
+                shape = MaterialTheme.shapes.medium,
+            ) {
+                CourseDetail(course = course)
+            }
         }
     }
 }
@@ -361,6 +464,11 @@ private fun ScheduleGrid(
     weekDates: Map<Int, String>,
     showCurrentDayIndicator: Boolean,
     onCourseClick: (Course) -> Unit,
+    cellHeight: Dp = CELL_HEIGHT,
+    nameFontSize: TextUnit = NAME_FONT_SIZE,
+    nameLineHeight: TextUnit = NAME_LINE_HEIGHT,
+    roomFontSize: TextUnit = ROOM_FONT_SIZE,
+    roomLineHeight: TextUnit = ROOM_LINE_HEIGHT,
 ) {
     val today = remember { LocalDate.now().dayOfWeek.value } // 1=周一
     // 大一大二接口会下发第0节（早自习），存在时网格从第0节起画；大三等无第0节则从第1节起，行为不变
@@ -368,8 +476,8 @@ private fun ScheduleGrid(
     val rowCount = SECTION_COUNT - firstSection + 1
     val density = LocalDensity.current
     // sp→dp 会带上系统字体缩放，行数预算才能跟实际排版对齐
-    val nameLineDp = with(density) { NAME_LINE_HEIGHT.toDp().value }
-    val roomLineDp = with(density) { ROOM_LINE_HEIGHT.toDp().value }
+    val nameLineDp = with(density) { nameLineHeight.toDp().value }
+    val roomLineDp = with(density) { roomLineHeight.toDp().value }
 
     // 纵向滚动由外层翻页器统一负责，这里只按内容撑高
     Column(
@@ -422,7 +530,7 @@ private fun ScheduleGrid(
                 repeat(rowCount) { row ->
                     val section = firstSection + row
                     Box(
-                        modifier = Modifier.height(CELL_HEIGHT),
+                        modifier = Modifier.height(cellHeight),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -442,7 +550,7 @@ private fun ScheduleGrid(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(CELL_HEIGHT * rowCount)
+                        .height(cellHeight * rowCount)
                         .then(
                             if (isToday) Modifier.background(LxTerraGlow) else Modifier
                         ),
@@ -450,8 +558,8 @@ private fun ScheduleGrid(
                     // 课程块（绝对定位）
                     dayCourses.forEach { course ->
                         val rows = course.endSection - course.startSection + 1
-                        val top = (course.startSection - firstSection) * CELL_HEIGHT.value
-                        val height = rows * CELL_HEIGHT.value
+                        val top = (course.startSection - firstSection) * cellHeight.value
+                        val height = rows * cellHeight.value
                         val color = courseColor(course.name)
                         val hasRoom = course.room.isNotBlank()
                         val roomLabel = shortRoomLabel(course.room)
@@ -477,9 +585,9 @@ private fun ScheduleGrid(
                             Column {
                                 Text(
                                     text = course.name,
-                                    fontSize = NAME_FONT_SIZE,
+                                    fontSize = nameFontSize,
                                     fontWeight = FontWeight.Medium,
-                                    lineHeight = NAME_LINE_HEIGHT,
+                                    lineHeight = nameLineHeight,
                                     // 贴在课程块分类色底上的前景固定白字，不随主题变
                                     color = Color.White,
                                     maxLines = nameLines,
@@ -488,8 +596,8 @@ private fun ScheduleGrid(
                                 if (hasRoom) {
                                     Text(
                                         text = roomLabel,
-                                        fontSize = ROOM_FONT_SIZE,
-                                        lineHeight = ROOM_LINE_HEIGHT,
+                                        fontSize = roomFontSize,
+                                        lineHeight = roomLineHeight,
                                         color = Color.White.copy(alpha = 0.7f),
                                         maxLines = roomLines,
                                         overflow = TextOverflow.Ellipsis,

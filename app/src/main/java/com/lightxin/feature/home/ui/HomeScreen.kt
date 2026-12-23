@@ -1,6 +1,8 @@
 package com.lightxin.feature.home.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -30,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
+import com.lightxin.core.designsystem.component.LocalLxWindowWidthClass
 import com.lightxin.core.designsystem.component.LxDialog
 import com.lightxin.core.designsystem.component.LxDialogConfirmTone
 import com.lightxin.core.designsystem.theme.LxMotion
@@ -60,8 +63,13 @@ fun HomeScreen(
     homeViewModel: HomeViewModel = hiltViewModel(),
     updatePromptViewModel: UpdatePromptViewModel = hiltViewModel(),
     onRelogin: () -> Unit = {},
+    selectedTab: Int = 0,
+    onSelectTab: ((Int) -> Unit)? = null,
 ) {
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var localSelectedTab by rememberSaveable { mutableIntStateOf(selectedTab) }
+    val activeTab = if (onSelectTab != null) selectedTab else localSelectedTab
+    val setActiveTab: (Int) -> Unit = onSelectTab ?: { localSelectedTab = it }
+    val useSidebar = LocalLxWindowWidthClass.current.useSidebar
     var cardsEntered by rememberSaveable { mutableStateOf(false) }
 
     // ── 更新弹窗 ──
@@ -70,41 +78,48 @@ fun HomeScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            NavigationBar(
-                containerColor = LxParchment.copy(alpha = 0.92f),
-            ) {
-                tabs.forEachIndexed { index, tab ->
-                    val selected = selectedTab == index
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = { selectedTab = index },
-                        icon = { Icon(tab.icon, contentDescription = tab.label) },
-                        label = {
-                            Text(
-                                tab.label,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                            )
-                        },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.primary,
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                            unselectedIconColor = LxInkFaint,
-                            unselectedTextColor = LxInkFaint,
-                            indicatorColor = LxSand,
-                        ),
-                    )
+            if (!useSidebar) {
+                NavigationBar(
+                    containerColor = LxParchment.copy(alpha = 0.92f),
+                ) {
+                    tabs.forEachIndexed { index, tab ->
+                        val selected = activeTab == index
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = { setActiveTab(index) },
+                            icon = { Icon(tab.icon, contentDescription = tab.label) },
+                            label = {
+                                Text(
+                                    tab.label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                )
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                unselectedIconColor = LxInkFaint,
+                                unselectedTextColor = LxInkFaint,
+                                indicatorColor = LxSand,
+                            ),
+                        )
+                    }
                 }
             }
         },
     ) { padding ->
-        // 底部 Tab：按顺序左右整屏推移，两页并排不重叠、不改透明度
+        // 宽屏侧栏下采用轻快淡切；手机底部 Tab 保持按顺序左右推移
         AnimatedContent(
-            targetState = selectedTab,
+            targetState = activeTab,
             transitionSpec = {
-                val direction = if (targetState > initialState) 1 else -1
-                slideInHorizontally(LxMotion.pageSlide()) { it * direction }
-                    .togetherWith(slideOutHorizontally(LxMotion.pageSlide()) { -it * direction })
+                if (useSidebar) {
+                    fadeIn(LxMotion.enter(LxMotion.QuickFadeMs)) togetherWith
+                        fadeOut(LxMotion.exit(LxMotion.StateExitMs))
+                } else {
+                    val direction = if (targetState > initialState) 1 else -1
+                    slideInHorizontally(LxMotion.pageSlide()) { it * direction }
+                        .togetherWith(slideOutHorizontally(LxMotion.pageSlide()) { -it * direction })
+                }
             },
             label = "tab_content",
         ) { tab ->
@@ -113,7 +128,7 @@ fun HomeScreen(
                     viewModel = homeViewModel,
                     modifier = Modifier.padding(padding),
                     navController = navController,
-                    onTabSelected = { selectedTab = it },
+                    onTabSelected = setActiveTab,
                     onRelogin = onRelogin,
                     playEntrance = !cardsEntered,
                     onEntranceLeft = { cardsEntered = true },

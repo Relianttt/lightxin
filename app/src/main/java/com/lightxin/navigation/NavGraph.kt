@@ -14,17 +14,32 @@ import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -33,10 +48,16 @@ import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.lightxin.core.auth.SessionManager
+import com.lightxin.core.designsystem.component.LocalLxWindowWidthClass
 import com.lightxin.core.designsystem.component.LxLoading
+import com.lightxin.core.designsystem.component.LxSidebar
+import com.lightxin.core.designsystem.component.LxSidebarItem
+import com.lightxin.core.designsystem.component.LxWindowWidthClass
+import com.lightxin.core.designsystem.theme.LxCanvas
 import com.lightxin.feature.aiclass.ui.AiClassHomeScreen
 import com.lightxin.feature.aiclass.ui.AiClassCourseDetailScreen
 import com.lightxin.feature.aiclass.ui.AiClassScanScreen
@@ -207,32 +228,91 @@ fun LightXinNavHost(
         currentOnShortcutConsumed()
     }
 
-    SharedTransitionLayout {
-    NavHost(
-        navController = navController,
-        startDestination = startDestination,
-        // 覆盖式转场：上层页不透明、整屏宽滑入滑出，下层页同向视差；全程不改透明度，杜绝两页叠印。
-        enterTransition = {
-            if (suppressTransitions) EnterTransition.None
-            else slideInHorizontally(LxMotion.pageSlide()) { it }
-        },
-        exitTransition = {
-            when {
-                suppressTransitions -> ExitTransition.None
-                // 掉登录是根切换：旧页原地不动，登录页淡入盖上
-                targetState.destination.route == Routes.LOGIN -> ExitTransition.KeepUntilTransitionsFinished
-                else -> slideOutHorizontally(LxMotion.pageSlide()) { -(it * LxMotion.PageUnderShiftFraction).toInt() }
-            }
-        },
-        popEnterTransition = {
-            if (suppressTransitions) EnterTransition.None
-            else slideInHorizontally(popSlideSpec(navController)) { -(it * LxMotion.PageUnderShiftFraction).toInt() }
-        },
-        popExitTransition = {
-            if (suppressTransitions) ExitTransition.None
-            else slideOutHorizontally(popSlideSpec(navController)) { it }
-        },
-    ) {
+    var selectedHomeTab by rememberSaveable { mutableIntStateOf(0) }
+    val currentBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = currentBackStackEntry?.destination?.route
+    val sidebarItems = remember {
+        listOf(
+            LxSidebarItem("首页", Icons.Outlined.Home),
+            LxSidebarItem("课程表", Icons.Outlined.CalendarMonth),
+            LxSidebarItem("我的", Icons.Outlined.Person),
+        )
+    }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val widthClass = LxWindowWidthClass.fromWidth(maxWidth)
+        val supportsTwoPane by rememberUpdatedState(widthClass.supportsTwoPane)
+        val showPersistentSidebar = widthClass.useSidebar &&
+            currentRoute != null &&
+            currentRoute !in HideSidebarRoutes
+        val isRootRoute = currentRoute == Routes.HOME
+        var userSidebarOverride by rememberSaveable { mutableStateOf<Boolean?>(null) }
+        LaunchedEffect(widthClass, isRootRoute) {
+            userSidebarOverride = null
+        }
+        val sidebarExpanded = userSidebarOverride ?: (widthClass == LxWindowWidthClass.Expanded && isRootRoute)
+        val sidebarSelectedIndex = if (isRootRoute) selectedHomeTab else 2
+
+        CompositionLocalProvider(LocalLxWindowWidthClass provides widthClass) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(LxCanvas),
+            ) {
+                if (showPersistentSidebar) {
+                    LxSidebar(
+                        items = sidebarItems,
+                        selectedIndex = sidebarSelectedIndex,
+                        expanded = sidebarExpanded,
+                        onToggleExpanded = { userSidebarOverride = !sidebarExpanded },
+                        onSelect = { index ->
+                            selectedHomeTab = index
+                            if (currentRoute != Routes.HOME) {
+                                if (!navController.popBackStack(Routes.HOME, inclusive = false)) {
+                                    navController.navigate(Routes.HOME) { launchSingleTop = true }
+                                }
+                            }
+                        },
+                    )
+                }
+
+                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    SharedTransitionLayout {
+                        NavHost(
+                            navController = navController,
+                            startDestination = startDestination,
+                            // 覆盖式转场：宽屏双栏切换走轻快淡切，手机/Medium 维持整屏滑入滑出与视差
+                            enterTransition = {
+                                when {
+                                    suppressTransitions -> EnterTransition.None
+                                    supportsTwoPane -> fadeIn(LxMotion.enter(LxMotion.QuickFadeMs))
+                                    else -> slideInHorizontally(LxMotion.pageSlide()) { it }
+                                }
+                            },
+                            exitTransition = {
+                                when {
+                                    suppressTransitions -> ExitTransition.None
+                                    // 掉登录是根切换：旧页原地不动，登录页淡入盖上
+                                    targetState.destination.route == Routes.LOGIN -> ExitTransition.KeepUntilTransitionsFinished
+                                    supportsTwoPane -> fadeOut(LxMotion.exit(LxMotion.StateExitMs))
+                                    else -> slideOutHorizontally(LxMotion.pageSlide()) { -(it * LxMotion.PageUnderShiftFraction).toInt() }
+                                }
+                            },
+                            popEnterTransition = {
+                                when {
+                                    suppressTransitions -> EnterTransition.None
+                                    supportsTwoPane -> fadeIn(LxMotion.enter(LxMotion.QuickFadeMs))
+                                    else -> slideInHorizontally(popSlideSpec(navController)) { -(it * LxMotion.PageUnderShiftFraction).toInt() }
+                                }
+                            },
+                            popExitTransition = {
+                                when {
+                                    suppressTransitions -> ExitTransition.None
+                                    supportsTwoPane -> fadeOut(LxMotion.exit(LxMotion.StateExitMs))
+                                    else -> slideOutHorizontally(popSlideSpec(navController)) { it }
+                                }
+                            },
+                        ) {
         composable(
             Routes.ONBOARDING,
             enterTransition = { fadeIn(LxMotion.enter()) },
@@ -278,7 +358,12 @@ fun LightXinNavHost(
                 if (initialState.destination.route == Routes.LOGIN) fadeIn(LxMotion.enter()) else null
             },
         ) {
-            HomeScreen(navController = navController, onRelogin = onFifRelogin)
+            HomeScreen(
+                navController = navController,
+                onRelogin = onFifRelogin,
+                selectedTab = selectedHomeTab,
+                onSelectTab = { selectedHomeTab = it },
+            )
         }
 
         // Checkin
@@ -801,8 +886,21 @@ fun LightXinNavHost(
             AboutScreen(onBack = { navController.popBackStack() })
         }
     }
+                    }
+                }
+            }
+        }
     }
 }
+
+private val HideSidebarRoutes = setOf(
+    Routes.ONBOARDING,
+    Routes.LOGIN,
+    Routes.AICLASS_SCAN,
+    Routes.WATER_SCAN,
+    Routes.WATER_LOGIN,
+    Routes.RUNNING_ROUTE_RECORD,
+)
 
 /**
  * 返回手势期间 NavHost 按手势进度 seek 这段转场，此时返回栈尚未出栈（被返回页仍在栈顶）：
