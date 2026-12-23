@@ -1,5 +1,9 @@
 package com.lightxin.feature.checkin.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import com.lightxin.core.designsystem.theme.lxPressable
@@ -17,6 +21,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.EventNote
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -35,18 +43,24 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.lightxin.core.designsystem.component.LocalLxWindowWidthClass
+import com.lightxin.core.designsystem.component.LxContentContainer
 import com.lightxin.core.designsystem.component.LxEmptyState
 import com.lightxin.core.designsystem.component.LxErrorState
 import com.lightxin.core.designsystem.component.LxFilterTabs
 import com.lightxin.core.designsystem.component.LxNavBar
 import com.lightxin.core.designsystem.component.LxPageHeader
+import com.lightxin.core.designsystem.component.LxPaneEmptyState
 import com.lightxin.core.designsystem.component.LxLoadMoreFooter
 import com.lightxin.core.designsystem.component.LxSectionLabel
 import com.lightxin.core.designsystem.component.LxSkeletonList
 import com.lightxin.core.designsystem.component.LxStatusLine
 import com.lightxin.core.designsystem.component.LxTabItem
 import com.lightxin.core.designsystem.component.LxTone
+import com.lightxin.core.designsystem.component.LxTwoPaneScaffold
+import com.lightxin.core.designsystem.component.LxWindowWidthClass
 import com.lightxin.core.designsystem.component.ServiceErrorCard
+import com.lightxin.core.designsystem.component.lxPaneSelectedBackground
 import com.lightxin.core.designsystem.component.rememberLxTabPagerSelection
 import com.lightxin.core.designsystem.component.LxTabPager
 import com.lightxin.core.designsystem.component.rememberLxTabPagerState
@@ -56,6 +70,7 @@ import com.lightxin.core.designsystem.theme.LxText
 import com.lightxin.core.designsystem.theme.lxStaggerEnter
 import com.lightxin.feature.checkin.domain.CheckinTask
 import com.lightxin.feature.holiday.domain.HolidayTask
+import com.lightxin.feature.holiday.ui.HolidayRegisterScreen
 import kotlinx.coroutines.delay
 
 private const val TAB_CHECKIN = 0
@@ -77,8 +92,14 @@ fun CheckinListScreen(
     viewModel: CheckinViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val widthClass = LocalLxWindowWidthClass.current
+    val supportsTwoPane = widthClass.supportsTwoPane
+    val isMedium = widthClass == LxWindowWidthClass.Medium
     val pagerState = rememberLxTabPagerState()
     val selectTab = rememberLxTabPagerSelection(pagerState)
+    var expandedTab by rememberSaveable { mutableIntStateOf(TAB_CHECKIN) }
+    var selectedCheckinId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedHolidayId by rememberSaveable { mutableStateOf<String?>(null) }
     val checkinListState = rememberLazyListState()
     val holidayListState = rememberLazyListState()
 
@@ -99,9 +120,10 @@ fun CheckinListScreen(
         }
     }
 
-    val shouldLoadMore by remember(uiState) {
+    val shouldLoadMore by remember(uiState, supportsTwoPane, expandedTab) {
         derivedStateOf {
-            if (pagerState.settledPage != TAB_CHECKIN) return@derivedStateOf false
+            val isCheckinActive = if (supportsTwoPane) expandedTab == TAB_CHECKIN else pagerState.settledPage == TAB_CHECKIN
+            if (!isCheckinActive) return@derivedStateOf false
             val lastVisible = checkinListState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
             val totalItems = checkinListState.layoutInfo.totalItemsCount
             lastVisible >= totalItems - 3 && uiState.hasMore && !uiState.isLoadingMore && !uiState.isLoading
@@ -111,57 +133,157 @@ fun CheckinListScreen(
         if (shouldLoadMore) viewModel.loadMore()
     }
 
-    Scaffold(
-        modifier = modifier,
-        containerColor = LxCanvas,
-        topBar = {
-            // 标题与 tab 行固定在 pager 外，切页时只有列表内容横向移动。
-            Column(modifier = Modifier.background(LxCanvas)) {
-                LxNavBar(onBack = onBack)
-                LxPageHeader(title = "学工在线", modifier = Modifier.padding(horizontal = 24.dp))
-                LxFilterTabs(
-                    items = listOf(LxTabItem("查寝"), LxTabItem("离校登记")),
-                    selectedIndex = pagerState.currentPage,
-                    indicatorFraction = pagerState.currentPage + pagerState.currentPageOffsetFraction,
-                    onSelect = selectTab,
-                    modifier = Modifier
-                        .padding(horizontal = 24.dp, vertical = 12.dp)
-                        .wrapContentWidth(Alignment.Start),
+    val pageList: @Composable (Int) -> Unit = { pageIndex ->
+        LazyColumn(
+            state = if (pageIndex == TAB_CHECKIN) checkinListState else holidayListState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 28.dp),
+        ) {
+            when (pageIndex) {
+                TAB_CHECKIN -> checkinContent(
+                    uiState = uiState,
+                    selectedId = if (supportsTwoPane) selectedCheckinId else null,
+                    onTaskClick = { id ->
+                        if (supportsTwoPane) selectedCheckinId = id else onTaskClick(id)
+                    },
+                    onRelogin = onRelogin,
+                    onRetry = viewModel::retry,
+                    playStagger = playStagger,
+                )
+                else -> holidayContent(
+                    uiState = uiState,
+                    selectedId = if (supportsTwoPane) selectedHolidayId else null,
+                    onHolidayClick = { id ->
+                        if (supportsTwoPane) selectedHolidayId = id else onHolidayClick(id)
+                    },
+                    onRetry = viewModel::retryHoliday,
+                    playStagger = playStagger,
                 )
             }
-        },
-    ) { padding ->
-        LxTabPager(
-            state = pagerState,
-            modifier = Modifier.padding(padding).fillMaxSize(),
-        ) { pageIndex ->
-            LazyColumn(
-                state = if (pageIndex == TAB_CHECKIN) checkinListState else holidayListState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 28.dp),
-            ) {
-                when (pageIndex) {
-                    TAB_CHECKIN -> checkinContent(
-                        uiState = uiState,
-                        onTaskClick = onTaskClick,
-                        onRelogin = onRelogin,
-                        onRetry = viewModel::retry,
-                        playStagger = playStagger,
+        }
+    }
+
+    val leftScaffold: @Composable (Modifier) -> Unit = { scaffoldModifier ->
+        Scaffold(
+            modifier = scaffoldModifier,
+            containerColor = LxCanvas,
+            topBar = {
+                // 标题与 tab 行固定在 pager 外，切页时只有列表内容移动。
+                Column(modifier = Modifier.background(LxCanvas)) {
+                    LxNavBar(
+                        onBack = onBack,
+                        backLabel = if (supportsTwoPane) "我的" else null,
                     )
-                    else -> holidayContent(
-                        uiState = uiState,
-                        onHolidayClick = onHolidayClick,
-                        onRetry = viewModel::retryHoliday,
-                        playStagger = playStagger,
+                    LxPageHeader(title = "学工在线", modifier = Modifier.padding(horizontal = 24.dp))
+                    LxFilterTabs(
+                        items = listOf(LxTabItem("查寝"), LxTabItem("离校登记")),
+                        selectedIndex = if (supportsTwoPane) expandedTab else pagerState.currentPage,
+                        indicatorFraction = if (supportsTwoPane) {
+                            expandedTab.toFloat()
+                        } else {
+                            pagerState.currentPage + pagerState.currentPageOffsetFraction
+                        },
+                        equalWidth = supportsTwoPane,
+                        onSelect = { index ->
+                            if (supportsTwoPane) expandedTab = index else selectTab(index)
+                        },
+                        modifier = Modifier
+                            .then(
+                                if (supportsTwoPane) {
+                                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
+                                } else {
+                                    Modifier
+                                        .padding(horizontal = 24.dp, vertical = 12.dp)
+                                        .wrapContentWidth(Alignment.Start)
+                                },
+                            ),
                     )
+                }
+            },
+        ) { padding ->
+            if (supportsTwoPane) {
+                AnimatedContent(
+                    targetState = expandedTab,
+                    transitionSpec = {
+                        fadeIn(LxMotion.enter(LxMotion.QuickFadeMs)) togetherWith
+                            fadeOut(LxMotion.exit(LxMotion.StateExitMs))
+                    },
+                    modifier = Modifier.padding(padding).fillMaxSize(),
+                    label = "checkinExpandedTab",
+                ) { pageIndex ->
+                    pageList(pageIndex)
+                }
+            } else {
+                val pager: @Composable () -> Unit = {
+                    LxTabPager(
+                        state = pagerState,
+                        modifier = Modifier.fillMaxSize(),
+                    ) { pageIndex ->
+                        pageList(pageIndex)
+                    }
+                }
+                if (isMedium) {
+                    LxContentContainer(modifier = Modifier.padding(padding)) { pager() }
+                } else {
+                    Box(modifier = Modifier.padding(padding).fillMaxSize()) { pager() }
                 }
             }
         }
+    }
+
+    if (supportsTwoPane) {
+        val activePaneKey = if (expandedTab == TAB_CHECKIN) {
+            "checkin:${selectedCheckinId.orEmpty()}"
+        } else {
+            "holiday:${selectedHolidayId.orEmpty()}"
+        }
+        LxTwoPaneScaffold(
+            paneKey = activePaneKey,
+            leftPane = { leftScaffold(Modifier) },
+            rightPane = { key ->
+                when {
+                    key.startsWith("checkin:") && key.removePrefix("checkin:").isNotBlank() -> {
+                        CheckinDetailScreen(
+                            taskDateId = key.removePrefix("checkin:"),
+                            onBack = { selectedCheckinId = null },
+                            onSubmitSuccess = {
+                                viewModel.refresh()
+                                selectedCheckinId = null
+                            },
+                        )
+                    }
+                    key.startsWith("holiday:") && key.removePrefix("holiday:").isNotBlank() -> {
+                        HolidayRegisterScreen(
+                            holidayId = key.removePrefix("holiday:"),
+                            onBack = { selectedHolidayId = null },
+                            onSubmitSuccess = {
+                                viewModel.refresh()
+                                selectedHolidayId = null
+                            },
+                        )
+                    }
+                    expandedTab == TAB_CHECKIN -> LxPaneEmptyState(
+                        icon = Icons.Outlined.Groups,
+                        title = "选择一项查寝任务",
+                        subtitle = "与「离校登记」各自独立记忆选中态，切换绝不串台",
+                    )
+                    else -> LxPaneEmptyState(
+                        icon = Icons.Outlined.EventNote,
+                        title = "选择一项离校登记",
+                        subtitle = "与「查寝」各自独立记忆选中态，切换绝不串台",
+                    )
+                }
+            },
+            modifier = modifier,
+        )
+    } else {
+        leftScaffold(modifier)
     }
 }
 
 private fun androidx.compose.foundation.lazy.LazyListScope.checkinContent(
     uiState: CheckinUiState,
+    selectedId: String?,
     onTaskClick: (String) -> Unit,
     onRelogin: () -> Unit,
     onRetry: () -> Unit,
@@ -217,6 +339,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.checkinContent(
                         task = task,
                         status = "可签到",
                         tone = LxTone.Accent,
+                        selected = task.taskDateId == selectedId,
                         onClick = { onTaskClick(task.taskDateId) },
                         modifier = Modifier
                             .animateItem(
@@ -241,6 +364,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.checkinContent(
                     task = task,
                     status = if (task.isSigned) "已签到" else "未签到",
                     tone = if (task.isSigned) LxTone.Success else LxTone.Warning,
+                    selected = task.taskDateId == selectedId,
                     onClick = { if (!task.isSigned) onTaskClick(task.taskDateId) },
                     modifier = Modifier
                         .animateItem(
@@ -266,6 +390,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.checkinContent(
 
 private fun androidx.compose.foundation.lazy.LazyListScope.holidayContent(
     uiState: CheckinUiState,
+    selectedId: String?,
     onHolidayClick: (String) -> Unit,
     onRetry: () -> Unit,
     playStagger: Boolean = false,
@@ -292,6 +417,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.holidayContent(
         else -> itemsIndexed(uiState.holidayTasks, key = { _, task -> "h_${task.holidayId}" }) { index, task ->
             HolidayRow(
                 task = task,
+                selected = task.holidayId == selectedId,
                 onClick = { onHolidayClick(task.holidayId) },
                 modifier = Modifier
                     .animateItem(
@@ -332,10 +458,12 @@ private fun CheckinRow(
     tone: LxTone,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    selected: Boolean = false,
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .lxPaneSelectedBackground(selected)
             .lxPressable(enabled = !task.isSigned, onClick = onClick)
             .padding(horizontal = 24.dp, vertical = 14.dp),
         verticalAlignment = Alignment.Top,
@@ -363,10 +491,16 @@ private fun CheckinRow(
 }
 
 @Composable
-private fun HolidayRow(task: HolidayTask, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun HolidayRow(
+    task: HolidayTask,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+) {
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .lxPaneSelectedBackground(selected)
             .lxPressable(onClick = onClick)
             .padding(horizontal = 24.dp, vertical = 14.dp),
         verticalAlignment = Alignment.Top,

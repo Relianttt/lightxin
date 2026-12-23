@@ -33,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,9 +53,12 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil3.compose.AsyncImage
+import com.lightxin.core.designsystem.component.LocalInDetailPane
+import com.lightxin.core.designsystem.component.LocalLxWindowWidthClass
 import com.lightxin.core.designsystem.component.LxBottomSheet
 import com.lightxin.core.designsystem.component.LxButton
 import com.lightxin.core.designsystem.component.LxCard
+import com.lightxin.core.designsystem.component.LxContentContainer
 import com.lightxin.core.designsystem.component.LxDetailRow
 import com.lightxin.core.designsystem.component.LxError
 import com.lightxin.core.designsystem.component.LxLoading
@@ -63,6 +67,9 @@ import com.lightxin.core.designsystem.component.LxOutlinedButton
 import com.lightxin.core.designsystem.component.LxPrimaryButton
 import com.lightxin.core.designsystem.component.LxTextAction
 import com.lightxin.core.designsystem.component.LxTopBar
+import com.lightxin.core.designsystem.component.LxWindowWidthClass
+import com.lightxin.core.designsystem.component.lxScreenContainerColor
+import com.lightxin.core.designsystem.component.lxScreenWindowInsets
 import com.lightxin.core.designsystem.theme.LxAccent
 import com.lightxin.core.designsystem.theme.LxDanger
 import com.lightxin.core.designsystem.theme.LxDangerSurface
@@ -79,12 +86,24 @@ fun CheckinDetailScreen(
     onBack: () -> Unit,
     onSubmitSuccess: () -> Unit,
     modifier: Modifier = Modifier,
+    taskDateId: String? = null,
     viewModel: CheckinDetailViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val error = uiState.error
     var photoFile by remember { mutableStateOf<File?>(null) }
     var finished by remember { mutableStateOf(false) }
+    val inDetailPane = LocalInDetailPane.current
+    val isWide = LocalLxWindowWidthClass.current != LxWindowWidthClass.Compact
+
+    LaunchedEffect(taskDateId) {
+        if (!taskDateId.isNullOrBlank()) {
+            finished = false
+            photoFile = null
+            viewModel.load(taskDateId)
+        }
+    }
+
     val finish = {
         if (!finished) {
             finished = true
@@ -95,26 +114,32 @@ fun CheckinDetailScreen(
 
     Scaffold(
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = lxScreenContainerColor(),
+        contentWindowInsets = lxScreenWindowInsets(),
         topBar = { LxTopBar(title = "签到", onBack = onBack) },
     ) { padding ->
-        when {
-            uiState.isLoading -> LxLoading(modifier = Modifier.padding(padding))
-            error != null -> LxError(
-                message = error,
-                onRetry = viewModel::retry,
-                modifier = Modifier.padding(padding),
-            )
-            else -> uiState.detail?.let { detail ->
-                DetailContent(
-                    detail = detail,
-                    uiState = uiState,
-                    photoFile = photoFile,
-                    onPhotoFileChange = { photoFile = it },
-                    viewModel = viewModel,
-                    modifier = Modifier.padding(padding),
+        val content: @Composable () -> Unit = {
+            when {
+                uiState.isLoading -> LxLoading()
+                error != null -> LxError(
+                    message = error,
+                    onRetry = viewModel::retry,
                 )
+                else -> uiState.detail?.let { detail ->
+                    DetailContent(
+                        detail = detail,
+                        uiState = uiState,
+                        photoFile = photoFile,
+                        onPhotoFileChange = { photoFile = it },
+                        viewModel = viewModel,
+                    )
+                }
             }
+        }
+        if (!inDetailPane && isWide) {
+            LxContentContainer(modifier = Modifier.padding(padding)) { content() }
+        } else {
+            Box(modifier = Modifier.padding(padding)) { content() }
         }
     }
 

@@ -9,6 +9,7 @@ import com.lightxin.core.location.LocationProvider
 import com.lightxin.feature.checkin.data.CheckinRepository
 import com.lightxin.feature.checkin.domain.TaskDetail
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -49,26 +50,49 @@ class CheckinDetailViewModel @Inject constructor(
     private val locationProvider: LocationProvider,
 ) : ViewModel() {
 
-    private val taskDateId: String = savedStateHandle["taskDateId"] ?: ""
+    private var currentTaskDateId: String = savedStateHandle["taskDateId"] ?: ""
+    private var loadJob: Job? = null
+    private var locationJob: Job? = null
 
     private val _uiState = MutableStateFlow(CheckinDetailUiState())
     val uiState: StateFlow<CheckinDetailUiState> = _uiState
 
     init {
+        if (currentTaskDateId.isNotBlank()) {
+            loadDetail()
+        }
+    }
+
+    fun load(taskDateId: String) {
+        if (taskDateId.isBlank()) return
+        if (taskDateId == currentTaskDateId && (_uiState.value.detail != null || _uiState.value.isLoading)) {
+            return
+        }
+        loadJob?.cancel()
+        locationJob?.cancel()
+        currentTaskDateId = taskDateId
+        _uiState.value = CheckinDetailUiState(isLoading = true)
         loadDetail()
     }
 
     private fun loadDetail() {
-        viewModelScope.launch {
+        val targetId = currentTaskDateId
+        if (targetId.isBlank()) return
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
 
-            repository.getTaskDetail(taskDateId).fold(
+            repository.getTaskDetail(targetId).fold(
                 onSuccess = { detail ->
-                    _uiState.update { it.copy(detail = detail, isLoading = false) }
+                    if (currentTaskDateId == targetId) {
+                        _uiState.update { it.copy(detail = detail, isLoading = false) }
+                    }
                 },
                 onFailure = { e ->
-                    _uiState.update {
-                        it.copy(isLoading = false, error = e.message ?: "加载失败")
+                    if (currentTaskDateId == targetId) {
+                        _uiState.update {
+                            it.copy(isLoading = false, error = e.message ?: "加载失败")
+                        }
                     }
                 },
             )
@@ -90,7 +114,8 @@ class CheckinDetailViewModel @Inject constructor(
         }
 
         // 订阅持续定位，取首次结果
-        viewModelScope.launch {
+        locationJob?.cancel()
+        locationJob = viewModelScope.launch {
             try {
                 locationProvider.locationUpdates(intervalMs = 2000L, minDistanceM = 0f)
                     .collect { location ->

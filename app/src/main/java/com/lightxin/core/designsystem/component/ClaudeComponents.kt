@@ -994,11 +994,12 @@ fun LxBottomBar(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val inDetailPane = LocalInDetailPane.current
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(LxCanvas)
-            .navigationBarsPadding()
+            .background(if (inDetailPane) LxPaneContainer else LxCanvas)
+            .then(if (inDetailPane) Modifier else Modifier.navigationBarsPadding())
             .imePadding(),
     ) {
         Box(Modifier.fillMaxWidth().height(0.5.dp).background(LxHairline))

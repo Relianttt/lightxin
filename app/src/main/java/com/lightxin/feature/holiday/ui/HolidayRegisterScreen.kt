@@ -1,5 +1,6 @@
 package com.lightxin.feature.holiday.ui
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,8 +17,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.lightxin.core.designsystem.component.LocalInDetailPane
+import com.lightxin.core.designsystem.component.LocalLxWindowWidthClass
 import com.lightxin.core.designsystem.component.LxBottomBar
 import com.lightxin.core.designsystem.component.LxChoiceGroup
+import com.lightxin.core.designsystem.component.LxContentContainer
 import com.lightxin.core.designsystem.component.LxError
 import com.lightxin.core.designsystem.component.LxField
 import com.lightxin.core.designsystem.component.LxInlineErrorCard
@@ -28,7 +32,9 @@ import com.lightxin.core.designsystem.component.LxPageHeader
 import com.lightxin.core.designsystem.component.LxPrimaryButton
 import com.lightxin.core.designsystem.component.LxSelectRow
 import com.lightxin.core.designsystem.component.LxTextArea
-import com.lightxin.core.designsystem.theme.LxCanvas
+import com.lightxin.core.designsystem.component.LxWindowWidthClass
+import com.lightxin.core.designsystem.component.lxScreenContainerColor
+import com.lightxin.core.designsystem.component.lxScreenWindowInsets
 
 @Composable
 fun HolidayRegisterScreen(
@@ -43,9 +49,16 @@ fun HolidayRegisterScreen(
     val error = uiState.error
     val scrollState = rememberScrollState()
     val pageTitle = uiState.holidayName.ifBlank { "节假日登记" }
+    val inDetailPane = LocalInDetailPane.current
+    val isWide = LocalLxWindowWidthClass.current != LxWindowWidthClass.Compact
+
+    LaunchedEffect(holidayId) {
+        if (holidayId.isNotBlank()) viewModel.load(holidayId)
+    }
 
     LaunchedEffect(uiState.submitSuccess) {
         if (uiState.submitSuccess) {
+            viewModel.consumeSubmitSuccess()
             onSubmitSuccess()
         }
     }
@@ -62,7 +75,8 @@ fun HolidayRegisterScreen(
 
     Scaffold(
         modifier = modifier,
-        containerColor = LxCanvas,
+        containerColor = lxScreenContainerColor(),
+        contentWindowInsets = lxScreenWindowInsets(),
         topBar = {
             LxNavBar(
                 onBack = onBack,
@@ -82,24 +96,29 @@ fun HolidayRegisterScreen(
             }
         },
     ) { padding ->
-        when {
-            uiState.isLoading -> LxLoading(modifier = Modifier.padding(padding))
-            error != null && uiState.holidayName.isBlank() -> LxError(
-                message = error,
-                onRetry = viewModel::retry,
-                modifier = Modifier.padding(padding),
-            )
-            else -> RegisterForm(
-                title = pageTitle,
-                uiState = uiState,
-                scrollState = scrollState,
-                datePickerState = datePickerState,
-                onStrokeChange = viewModel::updateStroke,
-                onReasonChange = viewModel::updateReason,
-                onDestinationChange = viewModel::updateDestination,
-                onUrgentPhoneChange = viewModel::updateUrgentPhone,
-                modifier = Modifier.padding(padding),
-            )
+        val content: @Composable () -> Unit = {
+            when {
+                uiState.isLoading -> LxLoading()
+                error != null && uiState.holidayName.isBlank() -> LxError(
+                    message = error,
+                    onRetry = viewModel::retry,
+                )
+                else -> RegisterForm(
+                    title = pageTitle,
+                    uiState = uiState,
+                    scrollState = scrollState,
+                    datePickerState = datePickerState,
+                    onStrokeChange = viewModel::updateStroke,
+                    onReasonChange = viewModel::updateReason,
+                    onDestinationChange = viewModel::updateDestination,
+                    onUrgentPhoneChange = viewModel::updateUrgentPhone,
+                )
+            }
+        }
+        if (!inDetailPane && isWide) {
+            LxContentContainer(modifier = Modifier.padding(padding)) { content() }
+        } else {
+            Box(modifier = Modifier.padding(padding).fillMaxSize()) { content() }
         }
     }
 
