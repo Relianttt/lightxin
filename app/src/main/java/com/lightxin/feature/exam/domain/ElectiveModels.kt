@@ -96,16 +96,9 @@ data class TakenElective(
     val isManualCategory: Boolean,
 )
 
-data class ElectivePlanTag(
-    val text: String,
-    val highlighted: Boolean = false,
-    val positive: Boolean = false,
-)
-
 data class ElectivePlan(
     val title: String,
-    val detail: String,
-    val tags: List<ElectivePlanTag>,
+    val detail: String = "",
 )
 
 data class ElectiveSummary(

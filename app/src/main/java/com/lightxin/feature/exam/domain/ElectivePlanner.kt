@@ -200,53 +200,41 @@ private fun buildPlan(
     artExempt: Boolean,
 ): ElectivePlan {
     if (totalRemaining <= 0.0 && artRemaining <= 0.0) {
-        val artNote = if (artExempt) "（美育类已豁免）" else "且美育类已满 ${formatCredit(artRequired)} 学分"
         return ElectivePlan(
-            title = "公选课学分已全部达标",
-            detail = "已修满 ${formatCredit(totalRequired)} 学分$artNote，后续学期无需再选公选课。",
-            tags = listOf(ElectivePlanTag("可停止选课", positive = true)),
+            title = "已修满毕业学分，无需再选",
         )
     }
 
     if (artRemaining > 0.0) {
         val restAfterOneArt = roundCredit(max(0.0, totalRemaining - max(artRemaining, 1.0)))
-        val title = if (totalRemaining > 0.0) {
-            "优先补齐美育类（缺 ${formatCredit(artRemaining)} 分），总计还差 ${formatCredit(totalRemaining)} 分"
-        } else {
-            "总学分已满，还差 ${formatCredit(artRemaining)} 分美育类公选课"
+        return when {
+            totalRemaining <= 0.0 -> ElectivePlan(
+                title = "再选 1 门美育公选课",
+                detail = "美育类差 ${formatCredit(artRemaining)} 分，总分已满",
+            )
+            artRemaining > 1.0 && restAfterOneArt <= 0.0 -> ElectivePlan(
+                title = "选 2 门美育网课，或 1 门校内美育 + 1 门网课",
+                detail = "美育类需满 ${formatCredit(artRequired)} 分",
+            )
+            restAfterOneArt > 0.0 -> ElectivePlan(
+                title = "先选 1 门美育网课，再补 ${formatCredit(restAfterOneArt)} 分任意公选",
+                detail = "每学期限 1 校内 + 2 网课",
+            )
+            else -> ElectivePlan(
+                title = "选 1 门美育公选课即可达标",
+            )
         }
-        val detail = when {
-            artRemaining > 1.0 && restAfterOneArt <= 0.0 ->
-                "建议选 1 门校内美育课（1.5 分）+ 1 门美育网课（1 分），或选 2 门美育网络共享课（智慧树与讯飞智课各 1 门）。"
-            restAfterOneArt > 0.0 ->
-                "建议先选 1 门美育网络共享课（1 分），再按需搭配 1 门校内公选（1.5 分）或 1–2 门网课。"
-            else ->
-                "选 1 门美育类网络共享课（1 分）或校内美育课（1.5 分）即可同时满足总分与美育要求。"
-        }
-        val tags = buildList {
-            add(ElectivePlanTag("推荐：美育类网课", highlighted = true))
-            if (restAfterOneArt > 0.0) add(ElectivePlanTag("再配校内或网课"))
-        }
-        return ElectivePlan(title = title, detail = detail, tags = tags)
     }
 
     if (totalRemaining <= 1.0) {
         return ElectivePlan(
-            title = "只差 ${formatCredit(totalRemaining)} 学分，建议直接选网络公选课",
-            detail = "美育类已满足要求，无需再抢线下课；在智慧树或讯飞智课任选 1 门 1 学分共享课即可达标。",
-            tags = listOf(
-                ElectivePlanTag("推荐：网络共享课 1 门", highlighted = true),
-                ElectivePlanTag(if (artExempt) "美育已豁免" else "美育已达标", positive = true),
-            ),
+            title = "选 1 门网络共享课即可达标",
+            detail = if (artExempt) "美育已豁免" else "美育已满，无需抢线下课",
         )
     }
 
     return ElectivePlan(
-        title = "${if (artExempt) "美育已豁免" else "美育已满"}，任意类别再修 ${formatCredit(totalRemaining)} 学分",
-        detail = "每学期可在智慧树、讯飞智课各选 1 门网课（1 分/门），按需再搭配 1 门校内公选（1.5 分）。",
-        tags = listOf(
-            ElectivePlanTag("任选网络或校内公选", highlighted = true),
-            ElectivePlanTag(if (artExempt) "美育已豁免" else "美育已达标", positive = true),
-        ),
+        title = "任选公选课补足 ${formatCredit(totalRemaining)} 分",
+        detail = "每学期限 1 校内 + 2 网课",
     )
 }

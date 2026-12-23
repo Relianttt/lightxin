@@ -76,7 +76,7 @@ fun ElectiveCreditsScreen(
                                 text = if (exempt) "恢复美育" else "美育豁免",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = LxAccentText,
+                                color = LxTextSecondary,
                             )
                         }
                     }
@@ -107,18 +107,6 @@ fun ElectiveCreditsScreen(
                     state.summary != null -> {
                         val summary = state.summary!!
                         item("overview") { ElectiveOverviewPanel(summary) }
-                        item("plan_label") {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 4.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text("下学期规划", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = LxTextMuted)
-                                Text("每学期限 1 校内 + 2 网课", fontSize = 11.sp, color = LxTextFaint)
-                            }
-                        }
                         item("plan") { ElectivePlanCard(summary.plan) }
                         item("tabs") {
                             ElectiveSegmentedTabs(
@@ -253,14 +241,14 @@ private fun ElectiveOverviewPanel(summary: ElectiveSummary) {
             Box(
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(if (summary.isCompleted) LxStateSuccess.copy(alpha = 0.12f) else LxAccent.copy(alpha = 0.12f))
+                    .background(if (summary.isCompleted) LxStateSuccess.copy(alpha = 0.12f) else LxTint)
                     .padding(horizontal = 10.dp, vertical = 4.dp),
             ) {
                 Text(
                     text = statusText,
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (summary.isCompleted) LxStateSuccess else LxAccentText,
+                    fontWeight = FontWeight.Medium,
+                    color = if (summary.isCompleted) LxStateSuccess else LxTextSecondary,
                     style = TextStyle(fontFeatureSettings = "tnum"),
                 )
             }
@@ -296,10 +284,7 @@ private fun ElectiveOverviewPanel(summary: ElectiveSummary) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             val artValue = if (summary.artExempt) "已豁免" else "${formatCredit(summary.artCredits)} / ${formatCredit(summary.artRequired)}"
-            val artColor = when {
-                summary.artExempt || summary.artRemaining <= 0.0 -> LxStateSuccess
-                else -> LxAccentText
-            }
+            val artColor = if (summary.artExempt || summary.artRemaining <= 0.0) LxStateSuccess else LxText
             OverviewMetric(
                 value = artValue,
                 label = if (summary.artExempt) "艺术/专升本" else "美育类（必满）",
@@ -377,11 +362,10 @@ private fun OverviewMetric(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ElectivePlanCard(plan: ElectivePlan) {
     LxPanel(
-        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp).fillMaxWidth(),
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp).fillMaxWidth(),
         padding = 16.dp,
     ) {
         Text(
@@ -389,42 +373,15 @@ private fun ElectivePlanCard(plan: ElectivePlan) {
             fontSize = 14.5.sp,
             fontWeight = FontWeight.SemiBold,
             color = LxText,
-            lineHeight = 21.sp,
+            lineHeight = 20.sp,
         )
-        Text(
-            text = plan.detail,
-            fontSize = 12.5.sp,
-            color = LxTextMuted,
-            lineHeight = 19.sp,
-            modifier = Modifier.padding(top = 6.dp),
-        )
-        if (plan.tags.isNotEmpty()) {
-            FlowRow(
-                modifier = Modifier.padding(top = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                plan.tags.forEach { tag ->
-                    val bg = when {
-                        tag.positive -> LxStateSuccess.copy(alpha = 0.12f)
-                        tag.highlighted -> LxAccent.copy(alpha = 0.12f)
-                        else -> LxTint
-                    }
-                    val fg = when {
-                        tag.positive -> LxStateSuccess
-                        tag.highlighted -> LxAccentText
-                        else -> LxTextSecondary
-                    }
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(bg)
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
-                    ) {
-                        Text(tag.text, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = fg)
-                    }
-                }
-            }
+        if (plan.detail.isNotBlank()) {
+            Text(
+                text = plan.detail,
+                fontSize = 12.5.sp,
+                color = LxTextMuted,
+                modifier = Modifier.padding(top = 4.dp),
+            )
         }
     }
 }
@@ -622,10 +579,10 @@ private fun TakenElectiveRow(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
-                            .background(LxAccent.copy(alpha = 0.12f))
+                            .background(LxTint)
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                     ) {
-                        Text("点此归类", fontSize = 11.sp, fontWeight = FontWeight.Medium, color = LxAccentText)
+                        Text("点此归类", fontSize = 11.sp, fontWeight = FontWeight.Medium, color = LxTextSecondary)
                     }
                 }
             }
@@ -654,7 +611,7 @@ private fun TakenElectiveRow(
                 text = course.category.label,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
-                color = if (unclassified) LxAccentText else LxTextMuted,
+                color = LxTextMuted,
                 modifier = Modifier.padding(top = 3.dp),
             )
         }

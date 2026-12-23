@@ -141,7 +141,7 @@ class ElectivePlannerTest {
         val afterManual = summarizeElectives(raw, sampleCatalog, manualPrefs)
         assertEquals(0.0, afterManual.artRemaining, 1e-6)
         assertEquals(1.0, afterManual.totalRemaining, 1e-6)
-        assertTrue(afterManual.plan.title.contains("网络公选课"))
+        assertTrue(afterManual.plan.title.contains("网络共享课"))
 
         // 美育豁免同样使美育缺口归零
         val exemptSummary = summarizeElectives(raw, sampleCatalog, ElectivePrefs(artExempt = true))
