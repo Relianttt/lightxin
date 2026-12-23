@@ -5,8 +5,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
@@ -22,19 +24,35 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.lightxin.core.designsystem.component.*
 import com.lightxin.core.designsystem.theme.*
+import com.lightxin.feature.exam.domain.ElectiveSummary
 import com.lightxin.feature.exam.domain.ExamScore
 import com.lightxin.feature.exam.domain.examTermOptions
+import com.lightxin.feature.exam.domain.formatCredit
 import com.lightxin.feature.exam.domain.summarize
 
 @Composable
 fun ExamScreen(
     onBack: () -> Unit,
+    onOpenElectiveCredits: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: ExamViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsState()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.reloadElectiveCache()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val listState = rememberLazyListState()
     var showTerms by remember { mutableStateOf(false) }
     var staggerDone by rememberSaveable { mutableStateOf(false) }
@@ -81,6 +99,12 @@ fun ExamScreen(
                 }
                 else -> {
                     item("hero") { ExamHero(state.scores) }
+                    item("elective_entry") {
+                        ElectiveEntryCard(
+                            summary = state.electiveSummary,
+                            onClick = onOpenElectiveCredits,
+                        )
+                    }
                     if (state.scores.isEmpty()) {
                         item("empty") {
                             Text(
@@ -154,6 +178,100 @@ private fun ExamStat(value: String, label: String, modifier: Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(value, fontSize = 21.sp, fontWeight = FontWeight.SemiBold, color = LxText, style = TextStyle(fontFeatureSettings = "tnum"))
         Text(label, fontSize = 11.sp, color = LxTextMuted, modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
+@Composable
+private fun ElectiveEntryCard(
+    summary: ElectiveSummary?,
+    onClick: () -> Unit,
+) {
+    val progress = summary?.let { (it.totalCredits / it.totalRequired).toFloat().coerceIn(0f, 1f) } ?: 0f
+    val subText = when {
+        summary == null -> "查看进度"
+        summary.isCompleted -> "已达毕业要求"
+        summary.artExempt -> "还差 ${formatCredit(summary.totalRemaining)} 分 · 美育已豁免"
+        summary.artRemaining > 0.0 -> "美育 ${formatCredit(summary.artCredits)} / ${formatCredit(summary.artRequired)}"
+        else -> "美育已满 · 还差 ${formatCredit(summary.totalRemaining)} 分"
+    }
+
+    LxGroupCard(
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp).fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .lxPressable(onClick = onClick)
+                .padding(horizontal = 16.dp, vertical = 15.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "公选课学分",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = LxText,
+                )
+                Row(
+                    modifier = Modifier.padding(top = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (summary != null) {
+                        Box(
+                            modifier = Modifier
+                                .width(64.dp)
+                                .height(4.dp)
+                                .clip(CircleShape)
+                                .background(LxTintStrong),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .fillMaxWidth(progress)
+                                    .clip(CircleShape)
+                                    .background(if (summary.isCompleted) LxStateSuccess else LxAccent),
+                            )
+                        }
+                    }
+                    Text(
+                        text = subText,
+                        fontSize = 12.5.sp,
+                        color = LxTextMuted,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.padding(start = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (summary != null) {
+                    Text(
+                        text = formatCredit(summary.totalCredits),
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (summary.isCompleted) LxStateSuccess else LxText,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
+                    )
+                    Text(
+                        text = "/ ${formatCredit(summary.totalRequired)}",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = LxTextMuted,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
+                    )
+                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = LxTextFaint,
+                )
+            }
+        }
     }
 }
 

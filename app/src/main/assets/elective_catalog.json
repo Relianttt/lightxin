@@ -1,0 +1,1538 @@
+{
+  "termLabel": "2025-2026 春季学期",
+  "ruleNote": "校教字〔2020〕9号",
+  "totalRequired": 8.0,
+  "artRequired": 2.0,
+  "courses": [
+    {
+      "code": "AES014X",
+      "name": "美术鉴赏",
+      "credit": 1.5,
+      "category": "美育类",
+      "mode": "campus",
+      "platform": "校内",
+      "school": "本校开设",
+      "restricted": "产品设计、动画、环境设计、视觉传达设计"
+    },
+    {
+      "code": "AES017X",
+      "name": "影视鉴赏",
+      "credit": 1.5,
+      "category": "美育类",
+      "mode": "campus",
+      "platform": "校内",
+      "school": "本校开设",
+      "restricted": "产品设计、动画、环境设计、视觉传达设计"
+    },
+    {
+      "code": "AES020X",
+      "name": "园林建筑设计赏析",
+      "credit": 1.5,
+      "category": "美育类",
+      "mode": "campus",
+      "platform": "校内",
+      "school": "本校开设",
+      "restricted": "产品设计、动画、环境设计、视觉传达设计"
+    },
+    {
+      "code": "AES021X",
+      "name": "时装表演",
+      "credit": 1.5,
+      "category": "美育类",
+      "mode": "campus",
+      "platform": "校内",
+      "school": "本校开设",
+      "restricted": "产品设计、动画、环境设计、视觉传达设计"
+    },
+    {
+      "code": "AES031X",
+      "name": "绘梦空间：零基础素描创意工坊",
+      "credit": 1.5,
+      "category": "美育类",
+      "mode": "campus",
+      "platform": "校内",
+      "school": "本校开设",
+      "restricted": "产品设计、动画、环境设计、视觉传达设计"
+    },
+    {
+      "code": "REG008X",
+      "name": "创业实务Ⅱ",
+      "credit": 1.5,
+      "category": "综合类",
+      "mode": "campus",
+      "platform": "校内",
+      "school": "本校开设",
+      "restricted": ""
+    },
+    {
+      "code": "REG036X",
+      "name": "创业基础",
+      "credit": 2.0,
+      "category": "综合类",
+      "mode": "campus",
+      "platform": "校内",
+      "school": "本校开设",
+      "restricted": ""
+    },
+    {
+      "code": "REG048X",
+      "name": "交通事故司法鉴定",
+      "credit": 1.5,
+      "category": "综合类",
+      "mode": "campus",
+      "platform": "校内",
+      "school": "本校开设",
+      "restricted": ""
+    },
+    {
+      "code": "REG049X",
+      "name": "工程应用中3D制图实战技巧",
+      "credit": 1.5,
+      "category": "综合类",
+      "mode": "campus",
+      "platform": "校内",
+      "school": "本校开设",
+      "restricted": ""
+    },
+    {
+      "code": "REG052X",
+      "name": "民法学",
+      "credit": 1.5,
+      "category": "人文社科类",
+      "mode": "campus",
+      "platform": "校内",
+      "school": "本校开设",
+      "restricted": ""
+    },
+    {
+      "code": "REG054X",
+      "name": "ISO9001质量管理体系标准管理与实施",
+      "credit": 1.5,
+      "category": "综合类",
+      "mode": "campus",
+      "platform": "校内",
+      "school": "本校开设",
+      "restricted": "管理工程学院、艺术学院、通识教育与外国语学院各专业"
+    },
+    {
+      "code": "REG061X",
+      "name": "Office应用基础",
+      "credit": 1.5,
+      "category": "自然科学类",
+      "mode": "campus",
+      "platform": "校内",
+      "school": "本校开设",
+      "restricted": ""
+    },
+    {
+      "code": "REG065X",
+      "name": "素质拓展训练",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "campus",
+      "platform": "校内",
+      "school": "本校开设",
+      "restricted": ""
+    },
+    {
+      "code": "REG066X",
+      "name": "数学建模优化与算法",
+      "credit": 1.5,
+      "category": "综合类",
+      "mode": "campus",
+      "platform": "校内",
+      "school": "本校开设",
+      "restricted": ""
+    },
+    {
+      "code": "REG101X",
+      "name": "传统服饰技艺——针尖上的管理",
+      "credit": 1.5,
+      "category": "综合类",
+      "mode": "campus",
+      "platform": "校内",
+      "school": "本校开设",
+      "restricted": ""
+    },
+    {
+      "code": "REG102X",
+      "name": "TRIZ创新思维方法论",
+      "credit": 1.5,
+      "category": "综合类",
+      "mode": "campus",
+      "platform": "校内",
+      "school": "本校开设",
+      "restricted": ""
+    },
+    {
+      "code": "REG107X",
+      "name": "DeepSeek技术原理与应用",
+      "credit": 1.5,
+      "category": "自然科学类",
+      "mode": "campus",
+      "platform": "校内",
+      "school": "本校开设",
+      "restricted": ""
+    },
+    {
+      "code": "REG112X",
+      "name": "机器人自主导航技术",
+      "credit": 1.5,
+      "category": "自然科学类",
+      "mode": "campus",
+      "platform": "校内",
+      "school": "本校开设",
+      "restricted": ""
+    },
+    {
+      "code": "REG121X",
+      "name": "操作系统",
+      "credit": 1.5,
+      "category": "自然科学类",
+      "mode": "campus",
+      "platform": "校内",
+      "school": "本校开设",
+      "restricted": "仅2023级学生可报"
+    },
+    {
+      "code": "REG122X",
+      "name": "世界文化产业概论",
+      "credit": 1.5,
+      "category": "人文社科类",
+      "mode": "campus",
+      "platform": "校内",
+      "school": "本校开设",
+      "restricted": ""
+    },
+    {
+      "code": "REG123X",
+      "name": "哲学与人生",
+      "credit": 1.5,
+      "category": "人文社科类",
+      "mode": "campus",
+      "platform": "校内",
+      "school": "本校开设",
+      "restricted": ""
+    },
+    {
+      "code": "REG124X",
+      "name": "金融学",
+      "credit": 1.5,
+      "category": "综合类",
+      "mode": "campus",
+      "platform": "校内",
+      "school": "本校开设",
+      "restricted": "管理工程学院各专业"
+    },
+    {
+      "code": "REG125X",
+      "name": "专利写作指导",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "campus",
+      "platform": "校内",
+      "school": "本校开设",
+      "restricted": ""
+    },
+    {
+      "code": "REG126X",
+      "name": "无人机技术操作",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "campus",
+      "platform": "校内",
+      "school": "本校开设",
+      "restricted": ""
+    },
+    {
+      "code": "REG127X",
+      "name": "低空起飞：即将到来的天空经济革命",
+      "credit": 1.5,
+      "category": "自然科学类",
+      "mode": "campus",
+      "platform": "校内",
+      "school": "本校开设",
+      "restricted": ""
+    },
+    {
+      "code": "REG128X",
+      "name": "无人机科技导论",
+      "credit": 1.5,
+      "category": "自然科学类",
+      "mode": "campus",
+      "platform": "校内",
+      "school": "本校开设",
+      "restricted": ""
+    },
+    {
+      "code": "REG092X",
+      "name": "电影中的科技史",
+      "credit": 1.5,
+      "category": "综合类",
+      "mode": "campus",
+      "platform": "校内",
+      "school": "本校开设",
+      "restricted": ""
+    },
+    {
+      "code": "REG139X",
+      "name": "走进机器人",
+      "credit": 1.5,
+      "category": "综合类",
+      "mode": "campus",
+      "platform": "校内",
+      "school": "本校开设",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "中国文化概论",
+      "credit": 1.0,
+      "category": "人文社科类",
+      "mode": "online",
+      "platform": "讯飞智慧课程",
+      "school": "华中师范大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "理解当代中国英语课程",
+      "credit": 1.0,
+      "category": "人文社科类",
+      "mode": "online",
+      "platform": "讯飞智慧课程",
+      "school": "内蒙古财经大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "AI时代的自动化技术",
+      "credit": 1.0,
+      "category": "自然科学类",
+      "mode": "online",
+      "platform": "讯飞智慧课程",
+      "school": "山东大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "人工智能导论",
+      "credit": 1.0,
+      "category": "自然科学类",
+      "mode": "online",
+      "platform": "讯飞智慧课程",
+      "school": "云南大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "食品微生物(食安)",
+      "credit": 1.0,
+      "category": "自然科学类",
+      "mode": "online",
+      "platform": "讯飞智慧课程",
+      "school": "北京工商大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "人工智能基础及应用",
+      "credit": 1.0,
+      "category": "自然科学类",
+      "mode": "online",
+      "platform": "讯飞智慧课程",
+      "school": "哈尔滨师范大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "AI学术与写作",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "讯飞智慧课程",
+      "school": "山东大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "人工智能创新设计训练",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "讯飞智慧课程",
+      "school": "山东大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "工艺美术与人工智能创新",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "讯飞智慧课程",
+      "school": "山东大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "公司金融",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "讯飞智慧课程",
+      "school": "西南财经大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "AI数智教育",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "讯飞智慧课程",
+      "school": "哈尔滨师范大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "国际商务",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "讯飞智慧课程",
+      "school": "广州华商学院",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "中华民族共同体概论",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "讯飞智慧课程",
+      "school": "延安大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "走进故宫",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "故宫研究院",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "关爱生命——急救与自救技能",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "上海交通大学医学院",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "女生穿搭技巧",
+      "credit": 1.0,
+      "category": "美育类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "南昌大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "中国古典诗词中的品格与修养",
+      "credit": 1.0,
+      "category": "美育类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "南开大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "探索心理学的奥秘",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "北京大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "看美剧，学口语",
+      "credit": 1.0,
+      "category": "人文社科类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "青岛职业技术学院",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "Office高效办公",
+      "credit": 1.0,
+      "category": "自然科学类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "西安欧亚学院",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "中国红色文化精神",
+      "credit": 1.0,
+      "category": "人文社科类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "西安交通大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "中国茶文化与茶健康",
+      "credit": 1.0,
+      "category": "人文社科类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "浙江大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "中国饮食文化",
+      "credit": 1.0,
+      "category": "人文社科类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "山东农业大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "中国戏曲剧种鉴赏",
+      "credit": 1.0,
+      "category": "美育类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "上海戏剧学院",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "普通话水平测试",
+      "credit": 1.0,
+      "category": "人文社科类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "浙江传媒学院",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "《道德经》的智慧启示",
+      "credit": 1.0,
+      "category": "人文社科类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "中国海洋大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "经典影视片解读",
+      "credit": 1.0,
+      "category": "美育类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "北京师范大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "教你成为歌唱达人",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "华东师范大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "安全伴我行——大学生安全教育",
+      "credit": 0.5,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "哈尔滨工程大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "人类与生态文明",
+      "credit": 1.0,
+      "category": "人文社科类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "云南大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "中华传统文化趣味谈",
+      "credit": 1.0,
+      "category": "人文社科类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "中国海洋大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "文化差异与跨文化交际",
+      "credit": 1.0,
+      "category": "人文社科类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "郑州大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "红船精神与时代价值",
+      "credit": 0.5,
+      "category": "人文社科类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "嘉兴大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "如何赢得大学生创新创业大赛",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "哈尔滨工程大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "了不起的PS——Photoshop基础",
+      "credit": 1.0,
+      "category": "美育类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "黑龙江林业职业技术学院",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "C君带你玩编程",
+      "credit": 1.0,
+      "category": "自然科学类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "昆明理工大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "西方文学经典鉴赏",
+      "credit": 1.0,
+      "category": "美育类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "北京师范大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "书法创作与欣赏",
+      "credit": 1.0,
+      "category": "美育类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "华侨大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "秀出你风采——ppt创意动画",
+      "credit": 1.0,
+      "category": "自然科学类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "黑龙江幼儿师范高等专科学校",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "古希腊文明",
+      "credit": 1.0,
+      "category": "美育类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "复旦大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "教你成为健身达人",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "成都师范学院",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "食品营养学——餐桌上的奇妙世界",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "云南农业大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "礼仪文化与有效沟通",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "北京理工大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "大国兵器",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "中北大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "组织行为与领导力",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "华侨大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "健康导航与科学用药",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "南开大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "茶文化与茶艺",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "海南职业技术学院",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "中医药文化",
+      "credit": 1.0,
+      "category": "自然科学类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "浙江中医药大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "走近核科学技术",
+      "credit": 1.0,
+      "category": "自然科学类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "兰州大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "低碳生活与绿色文明",
+      "credit": 1.0,
+      "category": "自然科学类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "华南农业大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "百年百问讲党史",
+      "credit": 0.5,
+      "category": "人文社科类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "温州大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "带你玩转VR虚拟现实",
+      "credit": 1.0,
+      "category": "自然科学类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "烟台职业学院",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "西方社会思想两千年",
+      "credit": 1.0,
+      "category": "人文社科类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "复旦大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "弟子规与人生修炼",
+      "credit": 1.0,
+      "category": "人文社科类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "海南师范大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "品三国，论领导艺术",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "华中师范大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "走近《红楼梦》",
+      "credit": 1.0,
+      "category": "人文社科类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "九江学院",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "看动漫学英语",
+      "credit": 1.0,
+      "category": "人文社科类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "日照职业技术学院",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "文献信息检索与利用",
+      "credit": 0.5,
+      "category": "自然科学类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "海南大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "地球生命之旅",
+      "credit": 1.0,
+      "category": "自然科学类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "山东科技大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "开启疑案之门的金钥匙——司法鉴定",
+      "credit": 1.0,
+      "category": "自然科学类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "华东政法大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "交往礼仪",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "济南大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "口才与演讲实训教程",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "湖南师范大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "茶语春秋——中国茶文化",
+      "credit": 1.0,
+      "category": "人文社科类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "东北林业大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "懂礼的你最美—当代大学生礼仪",
+      "credit": 0.5,
+      "category": "美育类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "湖南工学院",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "时尚流行文化解读",
+      "credit": 1.0,
+      "category": "人文社科类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "天津科技大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "定格身边的美-数码摄影攻略",
+      "credit": 1.0,
+      "category": "自然科学类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "郑州大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "生活中的工业设计",
+      "credit": 1.0,
+      "category": "自然科学类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "南开大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "人类与海洋",
+      "credit": 0.5,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "中国海洋大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "广告文案写作",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "西安工程大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "中华传统文化集萃",
+      "credit": 1.0,
+      "category": "人文社科类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "四川音乐学院",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "健身减压与形体修塑",
+      "credit": 1.0,
+      "category": "自然科学类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "西安文理学院",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "短视频创作全流程",
+      "credit": 1.0,
+      "category": "自然科学类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "联盟推荐",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "让音乐走进你的世界",
+      "credit": 1.0,
+      "category": "美育类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "大连海事大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "中华民族发展史",
+      "credit": 1.0,
+      "category": "人文社科类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "云南大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "新时代高校劳动教育",
+      "credit": 0.5,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "华东交通大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "印象云南——植物王国探秘",
+      "credit": 1.0,
+      "category": "自然科学类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "云南林业职业技术学院",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "英文电影鉴赏",
+      "credit": 1.0,
+      "category": "美育类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "北华大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "名企风采",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "山东外贸职业学院",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "创意手工",
+      "credit": 1.0,
+      "category": "自然科学类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "湖北师范大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "港台电影赏析",
+      "credit": 1.0,
+      "category": "美育类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "南京理工大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "中国武侠电影研究",
+      "credit": 1.0,
+      "category": "人文社科类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "云南艺术学院",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "音乐与健康",
+      "credit": 1.0,
+      "category": "美育类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "宁波大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "摄影鉴赏：瞬间与永恒",
+      "credit": 0.5,
+      "category": "美育类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "浙江传媒学院",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "形体与着装",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "青岛职业技术学院",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "设计漫谈",
+      "credit": 1.0,
+      "category": "美育类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "天津科技大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "商业广告摄影",
+      "credit": 1.0,
+      "category": "美育类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "泉州华光职业学院",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "创意改变生活",
+      "credit": 0.5,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "中国石油大学（华东）",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "徒手防卫与控制-防身自卫术",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "海南政法职业学院",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "考古发现与中国文化",
+      "credit": 0.5,
+      "category": "人文社科类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "浙江大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "国学经典导读",
+      "credit": 1.0,
+      "category": "人文社科类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "山东财经大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "中医美容",
+      "credit": 0.5,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "广西中医药大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "职场礼仪",
+      "credit": 0.5,
+      "category": "人文社科类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "重庆公共运输职业学院",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "经典文学里的人生智慧",
+      "credit": 1.0,
+      "category": "人文社科类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "安阳幼儿师范高等专科学校",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "秒懂艺术那些事",
+      "credit": 0.5,
+      "category": "人文社科类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "商丘师范学院",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "国际金融风云与智慧投资",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "天津科技大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "普通话训练与测试",
+      "credit": 0.5,
+      "category": "人文社科类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "衡阳幼儿师范高等专科学校",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "诚信领导力",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "上海立信会计金融学院",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "微电影创作",
+      "credit": 1.0,
+      "category": "自然科学类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "华侨大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "微信小程序开发",
+      "credit": 1.0,
+      "category": "自然科学类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "北方工业大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "学术道德与学术规范",
+      "credit": 0.5,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "浙江大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "创新创业与企业运营管理",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "上海理工大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "中医基础理论",
+      "credit": 1.0,
+      "category": "自然科学类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "中国药科大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "英伦文学地图：英国文学中的地域书写",
+      "credit": 0.5,
+      "category": "人文社科类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "苏州大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "地质灾害与防治",
+      "credit": 0.5,
+      "category": "自然科学类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "山东科技大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "人工智能与科学之美",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "湘潭大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "“侵权责任法”进阶式AI课程体系",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "四川大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "走进人工智能",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "青岛职业技术学院",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "初识人工智能",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "海南软件职业技术学院",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "AI新技术",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "长春职业技术大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "工程制图 AI/AII",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "广西科技大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "高等数学AI",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "西安文理学院",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "“马工程”《民法学》AI+一流课程群",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "四川大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "人工智能通识",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "山东大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "面向人工智能的嵌入式设计与开发（山东联盟）",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "山东农业工程学院",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "AI音乐概论",
+      "credit": 1.0,
+      "category": "美育类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "四川音乐学院",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "人工智能时代下的数字平面设计",
+      "credit": 1.0,
+      "category": "美育类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "青岛工学院",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "人工智能与机器学习",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "西安交通大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "基于人工智能的中国绘画传承与创新",
+      "credit": 1.0,
+      "category": "美育类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "浙江大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "零基础AI日语-初阶篇",
+      "credit": 1.0,
+      "category": "人文社科类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "重庆对外经贸学院",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "人工智能+项目化学习",
+      "credit": 1.0,
+      "category": "人文社科类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "丽水学院",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "人工智能+传统经典蒙童智玩解锁要指",
+      "credit": 1.0,
+      "category": "人文社科类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "丽水学院",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "人工智能生成内容（AIGC）素养与应用",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "黑龙江林业职业技术学院",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "人工智能与跨境电商",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "浙江水利水电学院",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "人工智能",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "辽宁工程技术大学",
+      "restricted": ""
+    },
+    {
+      "code": "",
+      "name": "人工智能数学基础",
+      "credit": 1.0,
+      "category": "综合类",
+      "mode": "online",
+      "platform": "智慧树",
+      "school": "东营职业学院",
+      "restricted": ""
+    }
+  ]
+}
