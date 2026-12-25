@@ -7,6 +7,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,14 +28,15 @@ import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,7 +66,6 @@ import com.lightxin.core.designsystem.theme.LxTint
 import com.lightxin.core.designsystem.theme.lxEnterShift
 import com.lightxin.core.designsystem.theme.lxPressable
 import com.lightxin.core.designsystem.theme.LxTintStrong
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.LocalDate
@@ -77,15 +78,55 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun LxBottomSheet(
     onDismiss: () -> Unit,
+    containerColor: Color = LxSurface,
+    contentPadding: PaddingValues = PaddingValues(start = 24.dp, end = 24.dp, bottom = 28.dp),
     content: @Composable LxSheetScope.() -> Unit,
 ) {
+    val paneSheetHost = LocalPaneSheetHost.current
+    if (paneSheetHost != null) {
+        val latestOnDismiss by rememberUpdatedState(onDismiss)
+        val latestContent by rememberUpdatedState(content)
+        val latestPadding by rememberUpdatedState(contentPadding)
+        val entry = remember(paneSheetHost, containerColor) {
+            LxPaneSheetEntry(
+                onDismiss = { latestOnDismiss() },
+                containerColor = containerColor,
+                content = { requestHide ->
+                    val sheetScope = remember(requestHide) { LxSheetScope(requestHide) }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(latestPadding),
+                    ) {
+                        sheetScope.latestContent()
+                    }
+                },
+            )
+        }
+        DisposableEffect(paneSheetHost, entry) {
+            paneSheetHost.entry = entry
+            onDispose {
+                if (paneSheetHost.entry === entry) {
+                    paneSheetHost.entry = null
+                }
+            }
+        }
+        return
+    }
+
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val coroutineScope = rememberCoroutineScope()
-    val sheetScope = remember(state) { LxSheetScope(coroutineScope, state) }
+    val sheetScope = remember(state) {
+        LxSheetScope { then ->
+            coroutineScope.launch { state.hide() }.invokeOnCompletion {
+                if (!state.isVisible) then()
+            }
+        }
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = state,
-        containerColor = LxSurface,
+        containerColor = containerColor,
         scrimColor = Color.Black.copy(alpha = 0.32f),
         shape = RoundedCornerShape(topStart = LxRadiusSheet, topEnd = LxRadiusSheet),
         dragHandle = {
@@ -98,22 +139,18 @@ fun LxBottomSheet(
             )
         },
     ) {
-        Column(modifier = Modifier.lxEnterShift().padding(horizontal = 24.dp).padding(bottom = 28.dp)) {
+        Column(modifier = Modifier.lxEnterShift().padding(contentPadding)) {
             sheetScope.content()
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 class LxSheetScope internal constructor(
-    private val coroutineScope: CoroutineScope,
-    private val state: SheetState,
+    private val hideAction: (then: () -> Unit) -> Unit,
 ) {
     /** 先播完收起动画再执行 [then]：按钮关闭弹窗后要离开页面时用，避免页面先退出、弹窗后消失。 */
     fun hide(then: () -> Unit) {
-        coroutineScope.launch { state.hide() }.invokeOnCompletion {
-            if (!state.isVisible) then()
-        }
+        hideAction(then)
     }
 }
 

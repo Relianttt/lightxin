@@ -1,18 +1,26 @@
 package com.lightxin.core.designsystem.component
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -21,6 +29,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -35,9 +45,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -47,8 +59,11 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -63,8 +78,11 @@ import com.lightxin.core.designsystem.theme.LxHairline
 import com.lightxin.core.designsystem.theme.LxMotion
 import com.lightxin.core.designsystem.theme.LxPaneContainer
 import com.lightxin.core.designsystem.theme.LxRadiusPane
+import com.lightxin.core.designsystem.theme.LxRadiusSheet
+import com.lightxin.core.designsystem.theme.LxSurface
 import com.lightxin.core.designsystem.theme.LxText
 import com.lightxin.core.designsystem.theme.LxTextMuted
+import com.lightxin.core.designsystem.theme.LxTintStrong
 
 /**
  * 统一双栏工作台：左栏固定宽度，右栏异色大圆角容器锚定原地，仅在 [paneKey] 变化时淡切内部内容。
@@ -78,6 +96,7 @@ fun <K> LxTwoPaneScaffold(
     leftPaneWidth: Dp = 340.dp,
 ) {
     val paneShape = RoundedCornerShape(LxRadiusPane)
+    val sheetHost = remember { LxPaneSheetHost() }
     Row(
         modifier = modifier
             .fillMaxSize()
@@ -106,7 +125,10 @@ fun <K> LxTwoPaneScaffold(
                     .background(LxPaneContainer)
                     .border(0.5.dp, LxHairline, paneShape),
             ) {
-                CompositionLocalProvider(LocalInDetailPane provides true) {
+                CompositionLocalProvider(
+                    LocalInDetailPane provides true,
+                    LocalPaneSheetHost provides sheetHost,
+                ) {
                     val paneShiftPx = with(LocalDensity.current) { LxMotion.PaneShiftDp.roundToPx() }
                     AnimatedContent(
                         targetState = paneKey,
@@ -120,6 +142,148 @@ fun <K> LxTwoPaneScaffold(
                         rightPane(key)
                     }
                 }
+                LxPaneSheetLayer(host = sheetHost)
+            }
+        }
+    }
+}
+
+/** 承载双栏右卡内弹层的宿主：使详情页弹出的 Sheet 锚定在右栏中央而非全屏中央。 */
+internal class LxPaneSheetEntry(
+    val onDismiss: () -> Unit,
+    val containerColor: Color,
+    val content: @Composable (requestHide: (then: () -> Unit) -> Unit) -> Unit,
+)
+
+internal class LxPaneSheetHost {
+    var entry by mutableStateOf<LxPaneSheetEntry?>(null)
+}
+
+internal val LocalPaneSheetHost = staticCompositionLocalOf<LxPaneSheetHost?> { null }
+
+@Composable
+private fun LxPaneSheetLayer(host: LxPaneSheetHost) {
+    val activeEntry = host.entry
+    var displayedEntry by remember { mutableStateOf<LxPaneSheetEntry?>(null) }
+    val progress = remember { Animatable(0f) }
+    val dragOffset = remember { Animatable(0f) }
+    var sheetHeightPx by remember { mutableFloatStateOf(0f) }
+    var closing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val dismissThresholdPx = with(density) { 80.dp.toPx() }
+    val fallbackHeightPx = with(density) { 360.dp.toPx() }
+
+    LaunchedEffect(activeEntry) {
+        if (activeEntry != null) {
+            val isSwitch = displayedEntry !== activeEntry
+            displayedEntry = activeEntry
+            closing = false
+            if (isSwitch) {
+                dragOffset.snapTo(0f)
+                progress.snapTo(0f)
+            }
+            progress.animateTo(1f, tween(LxMotion.OverlayEnterMs, easing = LxMotion.EaseEnter))
+        } else if (displayedEntry != null) {
+            if (!closing) {
+                closing = true
+                progress.animateTo(0f, tween(LxMotion.OverlayExitMs, easing = LxMotion.EaseExit))
+                dragOffset.snapTo(0f)
+                displayedEntry = null
+                closing = false
+            }
+        }
+    }
+
+    val entry = displayedEntry ?: return
+
+    fun animateDismiss(then: () -> Unit) {
+        if (closing) return
+        closing = true
+        scope.launch {
+            progress.animateTo(0f, tween(LxMotion.OverlayExitMs, easing = LxMotion.EaseExit))
+            dragOffset.snapTo(0f)
+            then()
+            if (host.entry == null || host.entry === entry) {
+                host.entry = null
+                displayedEntry = null
+            }
+            closing = false
+        }
+    }
+
+    BackHandler(enabled = activeEntry != null) {
+        animateDismiss(entry.onDismiss)
+    }
+
+    val sheetShape = RoundedCornerShape(topStart = LxRadiusSheet, topEnd = LxRadiusSheet)
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val maxSheetHeight = maxHeight * 0.94f
+
+        // 仅遮罩右栏卡片内部，左侧导航与菜单保持清晰可交互
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.28f * progress.value))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) { animateDismiss(entry.onDismiss) },
+        )
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .imePadding()
+                .padding(horizontal = 20.dp)
+                .widthIn(max = 520.dp)
+                .fillMaxWidth()
+                .heightIn(max = maxSheetHeight)
+                .onSizeChanged { sheetHeightPx = it.height.toFloat() }
+                .graphicsLayer {
+                    val h = if (sheetHeightPx > 0f) sheetHeightPx else fallbackHeightPx
+                    translationY = ((1f - progress.value) * h + dragOffset.value).coerceAtLeast(0f)
+                }
+                .clip(sheetShape)
+                .background(entry.containerColor)
+                .border(0.5.dp, LxHairline, sheetShape)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) {}
+                .draggable(
+                    orientation = Orientation.Vertical,
+                    state = rememberDraggableState { delta ->
+                        if (!closing) {
+                            scope.launch {
+                                dragOffset.snapTo((dragOffset.value + delta).coerceAtLeast(0f))
+                            }
+                        }
+                    },
+                    onDragStopped = { velocity ->
+                        if (dragOffset.value > dismissThresholdPx || velocity > 700f) {
+                            animateDismiss(entry.onDismiss)
+                        } else {
+                            scope.launch {
+                                dragOffset.animateTo(0f, LxMotion.pagerSnap())
+                            }
+                        }
+                    },
+                ),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 10.dp, bottom = 12.dp)
+                        .size(width = 36.dp, height = 4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(LxTintStrong),
+                )
+                entry.content(::animateDismiss)
             }
         }
     }

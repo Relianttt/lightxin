@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,11 +21,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lightxin.core.designsystem.component.LxBottomSheet
 import com.lightxin.core.designsystem.theme.LxInk
 import com.lightxin.core.designsystem.theme.LxInkMuted
 import com.lightxin.core.designsystem.theme.LxSand
@@ -140,35 +139,16 @@ fun rememberHolidayDatePickerState(): HolidayDatePickerState =
 
 // ═══════════════ 日历 BottomSheet ═══════════════
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HolidayCalendarSheet(
     state: HolidayDatePickerState,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
     if (!state.showCalendar) return
 
-    ModalBottomSheet(
-        onDismissRequest = { state.dismissAll() },
-        sheetState = sheetState,
+    LxBottomSheet(
+        onDismiss = { state.dismissAll() },
         containerColor = LxSand,
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-        dragHandle = {
-            Box(
-                modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .padding(top = 12.dp, bottom = 8.dp)
-                        .width(40.dp)
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(LxTerra.copy(alpha = 0.25f)),
-                )
-            }
-        },
+        contentPadding = PaddingValues(0.dp),
     ) {
         CalendarContent(state = state)
     }
@@ -313,35 +293,16 @@ private fun DayCell(
 
 // ═══════════════ 时间 BottomSheet ═══════════════
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HolidayTimeSheet(
     state: HolidayDatePickerState,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
     if (!state.showTime || state.pendingDate == null) return
 
-    ModalBottomSheet(
-        onDismissRequest = { state.dismissAll() },
-        sheetState = sheetState,
+    LxBottomSheet(
+        onDismiss = { state.dismissAll() },
         containerColor = LxSand,
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-        dragHandle = {
-            Box(
-                modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .padding(top = 12.dp, bottom = 8.dp)
-                        .width(40.dp)
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(LxTerra.copy(alpha = 0.25f)),
-                )
-            }
-        },
+        contentPadding = PaddingValues(0.dp),
     ) {
         TimeContent(state = state)
     }
