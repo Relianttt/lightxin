@@ -6,14 +6,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -36,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,14 +47,15 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import coil3.compose.AsyncImage
 import com.lightxin.core.designsystem.component.LocalInDetailPane
 import com.lightxin.core.designsystem.component.LocalLxWindowWidthClass
-import com.lightxin.core.designsystem.component.LxCallout
 import com.lightxin.core.designsystem.component.LxConfirmSheet
 import com.lightxin.core.designsystem.component.LxContentContainer
 import com.lightxin.core.designsystem.component.LxErrorState
 import com.lightxin.core.designsystem.component.LxGhostButton
-import com.lightxin.core.designsystem.component.LxMetaGrid
+import com.lightxin.core.designsystem.component.LxGroupCard
+import com.lightxin.core.designsystem.component.LxKeyValueGroupCard
 import com.lightxin.core.designsystem.component.LxNavBar
 import com.lightxin.core.designsystem.component.LxPageHeader
+import com.lightxin.core.designsystem.component.LxPanel
 import com.lightxin.core.designsystem.component.LxSectionLabel
 import com.lightxin.core.designsystem.component.LxSkeletonList
 import com.lightxin.core.designsystem.component.LxTone
@@ -59,9 +64,11 @@ import com.lightxin.core.designsystem.component.lxHeaderCollapsed
 import com.lightxin.core.designsystem.component.lxScreenContainerColor
 import com.lightxin.core.designsystem.component.lxScreenWindowInsets
 import com.lightxin.core.designsystem.component.lxSharedBounds
+import com.lightxin.core.designsystem.component.lxToneColor
 import com.lightxin.core.designsystem.theme.LxAccent
-import com.lightxin.core.designsystem.theme.LxCanvas
 import com.lightxin.core.designsystem.theme.LxDanger
+import com.lightxin.core.designsystem.theme.LxHairline
+import com.lightxin.core.designsystem.theme.LxRadiusLg
 import com.lightxin.core.designsystem.theme.LxText
 import com.lightxin.core.designsystem.theme.LxTextFaint
 import com.lightxin.core.designsystem.theme.LxTextMuted
@@ -185,160 +192,257 @@ private fun RepairDetailContent(
     animatedVisibilityScope: AnimatedVisibilityScope?,
 ) {
     val tone = repairTone(detail.dqzt, detail.dqztMc)
+    val toneColor = lxToneColor(tone)
     val descriptionIsTitle = detail.gzms.isNotBlank() && detail.gzms.length <= SHORT_DESCRIPTION
+    val statusSub = listOf(
+        detail.wxr.takeIf { it.isNotBlank() }?.let { "维修员 $it" }.orEmpty(),
+        detail.wxySjh,
+    ).filter { it.isNotBlank() }.joinToString(" · ")
+    val infoItems = listOf(
+        "地点" to repairLocation(detail.bxdd, detail.xxdz),
+        "类型" to repairTypeLeaf(detail.bxlx),
+        "报修时间" to formatRepairDate(detail.bxsj),
+        "报修人" to detail.xm,
+        "联系电话" to detail.sjh,
+    ).filter { it.second.isNotBlank() }
+
     LazyColumn(
         state = listState,
         modifier = Modifier.padding(padding).fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 2.dp),
+        contentPadding = PaddingValues(top = 2.dp, bottom = 32.dp),
     ) {
-        item {
-            LxPageHeader(title = repairDetailTitle(detail))
-            Spacer(Modifier.height(16.dp))
-            LxCallout(
-                tone = tone,
-                title = detail.dqztMc.ifBlank { "处理中" },
-                subtitle = listOf(
-                    detail.wxr.takeIf { it.isNotBlank() }?.let { "维修员 $it" }.orEmpty(),
-                    detail.wxySjh,
-                ).filter { it.isNotBlank() }
-                    .joinToString(" · ")
-                    .ifBlank { "提交于 ${formatRepairDate(detail.bxsj)}" },
+        item(key = "header") {
+            LxPageHeader(
+                title = repairDetailTitle(detail),
+                modifier = Modifier.padding(horizontal = 24.dp),
             )
-            Spacer(Modifier.height(26.dp))
-        }
-
-        if (detail.photoUrls.isNotEmpty()) {
-            item {
-                LxSectionLabel("现场图片")
-                Spacer(Modifier.height(10.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    itemsIndexed(detail.photoUrls) { index, url ->
-                        val shared = if (index == 0) {
-                            Modifier.lxSharedBounds(
-                                key = "repair-photo-${detail.bxdh}",
-                                sharedTransitionScope = sharedTransitionScope,
-                                animatedVisibilityScope = animatedVisibilityScope,
-                            )
-                        } else {
-                            Modifier
-                        }
-                        AsyncImage(
-                            model = url,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = shared
-                                .size(104.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(LxTint),
+            Spacer(Modifier.height(14.dp))
+            LxPanel(
+                modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth(),
+                radius = LxRadiusLg,
+                padding = 18.dp,
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(toneColor))
+                        Text(
+                            text = detail.dqztMc.ifBlank { "处理中" },
+                            fontSize = 15.5.sp,
+                            lineHeight = 22.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = toneColor,
+                        )
+                    }
+                    if (detail.bxsj.isNotBlank()) {
+                        Text(
+                            text = formatRepairDate(detail.bxsj),
+                            fontSize = 12.sp,
+                            color = LxTextFaint,
+                            style = TextStyle(fontFeatureSettings = "tnum"),
                         )
                     }
                 }
-                Spacer(Modifier.height(26.dp))
+                if (statusSub.isNotBlank()) {
+                    Text(
+                        text = statusSub,
+                        fontSize = 13.sp,
+                        lineHeight = 20.sp,
+                        color = LxTextSecondary,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
+                        modifier = Modifier.padding(top = 7.dp),
+                    )
+                }
+            }
+        }
+
+        if (detail.photoUrls.isNotEmpty()) {
+            item(key = "photos") {
+                LxSectionLabel(
+                    text = "现场图片",
+                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 8.dp),
+                )
+                LxGroupCard(modifier = Modifier.padding(horizontal = 20.dp)) {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        itemsIndexed(detail.photoUrls) { index, url ->
+                            val shared = if (index == 0) {
+                                Modifier.lxSharedBounds(
+                                    key = "repair-photo-${detail.bxdh}",
+                                    sharedTransitionScope = sharedTransitionScope,
+                                    animatedVisibilityScope = animatedVisibilityScope,
+                                )
+                            } else {
+                                Modifier
+                            }
+                            AsyncImage(
+                                model = url,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = shared
+                                    .size(96.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(LxTint),
+                            )
+                        }
+                    }
+                }
             }
         }
 
         if (!descriptionIsTitle && detail.gzms.isNotBlank()) {
-            item {
-                LxSectionLabel("故障描述")
-                Text(
-                    text = detail.gzms,
-                    fontSize = 15.sp,
-                    lineHeight = 25.sp,
-                    color = LxText,
-                    modifier = Modifier.padding(top = 8.dp),
+            item(key = "description") {
+                LxSectionLabel(
+                    text = "故障描述",
+                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 8.dp),
                 )
-                Spacer(Modifier.height(26.dp))
+                LxPanel(
+                    modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth(),
+                    radius = LxRadiusLg,
+                    padding = 18.dp,
+                ) {
+                    Text(
+                        text = detail.gzms,
+                        fontSize = 14.5.sp,
+                        lineHeight = 24.sp,
+                        color = LxText,
+                    )
+                }
             }
         }
 
-        item {
-            LxSectionLabel("报修信息")
-            Spacer(Modifier.height(12.dp))
-            LxMetaGrid(
-                listOf(
-                    "地点" to repairLocation(detail.bxdd, detail.xxdz),
-                    "报修时间" to formatRepairDate(detail.bxsj),
-                    "类型" to repairTypeLeaf(detail.bxlx),
-                    "报修人" to detail.xm,
-                    "联系电话" to detail.sjh,
-                ).filter { it.second.isNotBlank() },
-            )
-            Spacer(Modifier.height(10.dp))
+        if (infoItems.isNotEmpty()) {
+            item(key = "info") {
+                LxSectionLabel(
+                    text = "报修信息",
+                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 8.dp),
+                )
+                LxKeyValueGroupCard(
+                    items = infoItems,
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                )
+            }
         }
 
-        item {
-            LxSectionLabel("处理流程")
-            Spacer(Modifier.height(6.dp))
-            RepairSteps(detail.steps)
-            Spacer(Modifier.height(22.dp))
+        item(key = "steps") {
+            LxSectionLabel(
+                text = "处理流程",
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 8.dp),
+            )
+            LxGroupCard(modifier = Modifier.padding(horizontal = 20.dp)) {
+                RepairSteps(
+                    steps = detail.steps,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+                )
+            }
         }
 
         if (detail.yjfk.isNotBlank()) {
-            item {
-                LxSectionLabel("我的评价")
-                Text(
-                    text = detail.yjfk,
-                    fontSize = 14.5.sp,
-                    lineHeight = 23.sp,
-                    color = LxText,
-                    modifier = Modifier.padding(top = 8.dp),
+            item(key = "feedback") {
+                LxSectionLabel(
+                    text = "我的评价",
+                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 8.dp),
                 )
-                Spacer(Modifier.height(24.dp))
+                LxPanel(
+                    modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth(),
+                    radius = LxRadiusLg,
+                    padding = 18.dp,
+                ) {
+                    Text(
+                        text = detail.yjfk,
+                        fontSize = 14.sp,
+                        lineHeight = 23.sp,
+                        color = LxText,
+                    )
+                }
             }
         }
 
         if (canWithdraw) {
-            item {
+            item(key = "withdraw") {
                 LxGhostButton(
                     text = "撤回报修",
                     onClick = onWithdraw,
                     enabled = !isWorking,
                     contentColor = LxDanger,
-                    modifier = Modifier.padding(top = 8.dp),
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp),
                 )
             }
         }
-
-        item { Spacer(Modifier.height(32.dp)) }
     }
 }
 
-/** 时间顺序展示，最后一步是当前进度：陶土圆点 + 加粗。 */
+/** 时间顺序展示，节点间以细竖线相连，最后一步为当前进度（陶土圆点 + 加粗）。 */
 @Composable
-private fun RepairSteps(steps: List<RepairStep>) {
+private fun RepairSteps(
+    steps: List<RepairStep>,
+    modifier: Modifier = Modifier,
+) {
     if (steps.isEmpty()) {
-        Text(text = "暂无流程记录", fontSize = 13.sp, color = LxTextMuted)
+        Text(text = "暂无流程记录", fontSize = 13.sp, color = LxTextMuted, modifier = modifier)
         return
     }
-    Column {
+    Column(modifier = modifier.fillMaxWidth()) {
         steps.forEachIndexed { index, step ->
             val current = index == steps.lastIndex
+            val hasNext = index < steps.lastIndex
             Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
                 verticalAlignment = Alignment.Top,
             ) {
-                Box(
+                Column(
                     modifier = Modifier
-                        .padding(top = 8.dp)
-                        .size(if (current) 8.dp else 6.dp)
-                        .clip(CircleShape)
-                        .background(if (current) LxAccent else LxTextFaint),
-                )
-                Column(modifier = Modifier.weight(1f).padding(start = if (current) 12.dp else 14.dp)) {
+                        .width(14.dp)
+                        .fillMaxHeight(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Spacer(Modifier.height(if (current) 5.dp else 6.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(if (current) 9.dp else 7.dp)
+                            .clip(CircleShape)
+                            .background(if (current) LxAccent else LxTextFaint),
+                    )
+                    if (hasNext) {
+                        Box(
+                            modifier = Modifier
+                                .padding(top = 4.dp)
+                                .width(1.dp)
+                                .weight(1f)
+                                .background(LxHairline),
+                        )
+                    }
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 12.dp, bottom = if (hasNext) 14.dp else 2.dp),
+                ) {
                     Text(
                         text = step.clms.trim().ifBlank { "处理中" },
-                        fontSize = 14.sp,
-                        lineHeight = 22.sp,
+                        fontSize = 13.5.sp,
+                        lineHeight = 21.sp,
                         fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
                         color = if (current) LxText else LxTextSecondary,
                     )
                     if (step.sj.isNotBlank()) {
                         Text(
                             text = formatStepTime(step.sj),
-                            fontSize = 12.sp,
-                            lineHeight = 18.sp,
+                            fontSize = 11.5.sp,
+                            lineHeight = 17.sp,
                             color = LxTextMuted,
-                            modifier = Modifier.padding(top = 1.dp),
+                            style = TextStyle(fontFeatureSettings = "tnum"),
+                            modifier = Modifier.padding(top = 3.dp),
                         )
                     }
                 }

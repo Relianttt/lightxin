@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.InsertDriveFile
@@ -35,7 +36,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -44,12 +47,13 @@ import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.lightxin.core.designsystem.component.LocalInDetailPane
 import com.lightxin.core.designsystem.component.LocalLxWindowWidthClass
-import com.lightxin.core.designsystem.component.LxCallout
 import com.lightxin.core.designsystem.component.LxConfirmSheet
 import com.lightxin.core.designsystem.component.LxContentContainer
 import com.lightxin.core.designsystem.component.LxErrorState
 import com.lightxin.core.designsystem.component.LxGhostButton
-import com.lightxin.core.designsystem.component.LxMetaGrid
+import com.lightxin.core.designsystem.component.LxGroupCard
+import com.lightxin.core.designsystem.component.LxGroupDivider
+import com.lightxin.core.designsystem.component.LxKeyValueGroupCard
 import com.lightxin.core.designsystem.component.LxNavBar
 import com.lightxin.core.designsystem.component.LxPageHeader
 import com.lightxin.core.designsystem.component.LxPanel
@@ -64,11 +68,14 @@ import com.lightxin.core.designsystem.component.LxWindowWidthClass
 import com.lightxin.core.designsystem.component.lxHeaderCollapsed
 import com.lightxin.core.designsystem.component.lxScreenContainerColor
 import com.lightxin.core.designsystem.component.lxScreenWindowInsets
-import com.lightxin.core.designsystem.theme.LxCanvas
+import com.lightxin.core.designsystem.component.lxToneColor
 import com.lightxin.core.designsystem.theme.LxDanger
+import com.lightxin.core.designsystem.theme.LxHairline
+import com.lightxin.core.designsystem.theme.LxRadiusLg
 import com.lightxin.core.designsystem.theme.LxText
 import com.lightxin.core.designsystem.theme.LxTextFaint
 import com.lightxin.core.designsystem.theme.LxTextMuted
+import com.lightxin.core.designsystem.theme.LxTextSecondary
 import com.lightxin.core.designsystem.theme.LxTint
 import com.lightxin.feature.leave.data.LeaveDetail
 import com.lightxin.feature.leave.domain.LeaveFormType
@@ -186,241 +193,283 @@ private fun LeaveDetailContent(
     val reason = leaveReason(detail)
     val attachments = leaveAttachments(detail)
     val infoItems = detailInfoItems(detail)
-    val tone = statusTone(detail.statusTxt)
     val waitingCheckIn = detail.statusTxt.contains("待销假")
+    val overstay = if (waitingCheckIn) state.xjxx?.let(::overstaySummary) else null
+    val isOverstay = waitingCheckIn && state.xjxx?.string("isCj") == "是"
+    val tone = if (isOverstay) LxTone.Danger else statusTone(detail.statusTxt)
+    val toneColor = lxToneColor(tone)
+    val statusTitle = when {
+        isOverstay -> overstay?.headline ?: "已超假"
+        else -> detail.statusTxt.ifBlank { "处理中" }
+    }
+    val statusSub = when {
+        isOverstay -> "超假部分需要辅导员审批，提交后留意审批结果"
+        waitingCheckIn && state.xjxxLoaded && state.xjxx == null -> "未获取到销假信息，返回列表刷新后再试"
+        else -> statusHint(detail.statusTxt)
+    }
+    val hasLeaveContent = timeRange != null || reason.isNotBlank() || attachments.isNotEmpty()
 
     LazyColumn(
         state = listState,
         modifier = Modifier.padding(padding).fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 2.dp),
+        contentPadding = PaddingValues(top = 2.dp, bottom = 32.dp),
     ) {
-        item {
-            LxPageHeader(title = leaveDetailTitle(detail))
-            Spacer(Modifier.height(16.dp))
-            LxCallout(
-                tone = tone,
-                title = detail.statusTxt.ifBlank { "处理中" },
-                subtitle = buildString {
-                    append("已提交 ${formatDetailTimestamp(detail.receiveTime)}")
-                    statusHint(detail.statusTxt)?.let { append(" · $it") }
-                },
+        item(key = "header") {
+            LxPageHeader(
+                title = leaveDetailTitle(detail),
+                modifier = Modifier.padding(horizontal = 24.dp),
+            )
+            Spacer(Modifier.height(14.dp))
+            LxPanel(
+                modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth(),
+                radius = LxRadiusLg,
+                padding = 18.dp,
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(toneColor))
+                        Text(
+                            text = statusTitle,
+                            fontSize = 15.5.sp,
+                            lineHeight = 22.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = toneColor,
+                        )
+                    }
+                    if (detail.receiveTime.isNotBlank()) {
+                        Text(
+                            text = "${formatDetailTimestamp(detail.receiveTime)} 提交",
+                            fontSize = 12.sp,
+                            color = LxTextFaint,
+                            style = TextStyle(fontFeatureSettings = "tnum"),
+                        )
+                    }
+                }
+                statusSub?.let { hint ->
+                    Text(
+                        text = hint,
+                        fontSize = 13.sp,
+                        lineHeight = 20.sp,
+                        color = LxTextSecondary,
+                        modifier = Modifier.padding(top = 7.dp),
+                    )
+                }
+                if (isOverstay && overstay != null && overstay.rows.isNotEmpty()) {
+                    Spacer(Modifier.height(10.dp))
+                    overstay.rows.forEach { (label, value) ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(text = label, fontSize = 12.5.sp, color = LxTextMuted)
+                            Text(
+                                text = value,
+                                fontSize = 12.5.sp,
+                                color = LxText,
+                                style = TextStyle(fontFeatureSettings = "tnum"),
+                            )
+                        }
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .padding(top = 14.dp)
+                        .fillMaxWidth()
+                        .height(0.5.dp)
+                        .background(LxHairline),
+                )
                 LxStepBar(
                     steps = leaveSteps(detail.statusTxt),
                     modifier = Modifier.padding(top = 14.dp),
                 )
             }
-            Spacer(Modifier.height(if (waitingCheckIn) 14.dp else 26.dp))
         }
 
-        // 待销假时最要紧的是“超没超假、超了多久”，放在状态块下面，不再沉到页面最底。
-        if (waitingCheckIn) {
-            item {
-                CheckInPanel(
-                    xjxx = state.xjxx,
-                    loaded = state.xjxxLoaded,
-                    isWorking = state.isWorking,
-                    canSubmit = state.ruTaskNodeId.isNotBlank(),
-                    onSubmit = onSubmitCheckIn,
+        if (hasLeaveContent) {
+            item(key = "leave_content") {
+                LxSectionLabel(
+                    text = "请假内容",
+                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 8.dp),
                 )
-                Spacer(Modifier.height(26.dp))
-            }
-        }
-
-        if (timeRange != null) {
-            item {
-                LxSectionLabel("请假时间")
-                Spacer(Modifier.height(10.dp))
-                LxPanel(radius = 12.dp, padding = 16.dp) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        TimeCell(label = "起", value = formatTime(timeRange.first), modifier = Modifier.weight(1f))
-                        Text(
-                            text = "→",
-                            fontSize = 15.sp,
-                            color = LxTextFaint,
-                            modifier = Modifier.padding(horizontal = 10.dp),
-                        )
-                        TimeCell(
-                            label = "止",
-                            value = formatTime(timeRange.second),
-                            modifier = Modifier.weight(1f),
-                            alignEnd = true,
-                        )
-                    }
-                    val duration = durationText(detail, timeRange)
-                    if (duration.isNotBlank()) {
-                        Text(
-                            text = duration,
-                            fontSize = 11.5.sp,
-                            color = LxTextMuted,
-                            modifier = Modifier.padding(top = 10.dp),
-                        )
-                    }
-                }
-                Spacer(Modifier.height(26.dp))
-            }
-        }
-
-        if (reason.isNotBlank()) {
-            item {
-                LxSectionLabel("请假事由")
-                Text(
-                    text = reason,
-                    fontSize = 14.5.sp,
-                    lineHeight = 26.sp,
-                    color = LxText,
-                    modifier = Modifier.padding(top = 10.dp),
-                )
-                Spacer(Modifier.height(26.dp))
-            }
-        }
-
-        if (attachments.isNotEmpty()) {
-            item {
-                LxSectionLabel("证明材料")
-                Spacer(Modifier.height(10.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    attachments.forEach { name ->
-                        Row(
+                LxGroupCard(modifier = Modifier.padding(horizontal = 20.dp)) {
+                    var hasAbove = false
+                    if (timeRange != null) {
+                        hasAbove = true
+                        Column(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(LxTint)
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 16.dp),
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.InsertDriveFile,
-                                contentDescription = null,
-                                tint = LxTextMuted,
-                                modifier = Modifier.size(16.dp),
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(text = "起", fontSize = 11.sp, color = LxTextMuted)
+                                Text(text = "止", fontSize = 11.sp, color = LxTextMuted)
+                            }
+                            // 箭头与起止时间同行且左右等权，水平与垂直双向绝对居中
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = formatTime(timeRange.first),
+                                    fontSize = 15.sp,
+                                    lineHeight = 21.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = LxText,
+                                    style = TextStyle(fontFeatureSettings = "tnum"),
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = "→",
+                                    fontSize = 15.sp,
+                                    color = LxTextFaint,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(horizontal = 10.dp),
+                                )
+                                Text(
+                                    text = formatTime(timeRange.second),
+                                    fontSize = 15.sp,
+                                    lineHeight = 21.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = LxText,
+                                    textAlign = TextAlign.End,
+                                    style = TextStyle(fontFeatureSettings = "tnum"),
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            val duration = durationText(detail, timeRange)
+                            if (duration.isNotBlank()) {
+                                Box(
+                                    modifier = Modifier
+                                        .padding(top = 12.dp)
+                                        .clip(CircleShape)
+                                        .background(LxTint)
+                                        .padding(horizontal = 10.dp, vertical = 3.dp),
+                                ) {
+                                    Text(
+                                        text = duration,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = LxTextSecondary,
+                                        style = TextStyle(fontFeatureSettings = "tnum"),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (reason.isNotBlank()) {
+                        if (hasAbove) LxGroupDivider(startIndent = 18.dp)
+                        hasAbove = true
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 14.dp),
+                        ) {
+                            Text(text = "请假事由", fontSize = 12.sp, color = LxTextMuted)
                             Text(
-                                text = name,
-                                fontSize = 12.sp,
+                                text = reason,
+                                fontSize = 14.sp,
+                                lineHeight = 24.sp,
                                 color = LxText,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.widthIn(max = 220.dp),
+                                modifier = Modifier.padding(top = 6.dp),
                             )
                         }
                     }
+
+                    if (attachments.isNotEmpty()) {
+                        if (hasAbove) LxGroupDivider(startIndent = 18.dp)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 14.dp),
+                        ) {
+                            Text(text = "证明材料", fontSize = 12.sp, color = LxTextMuted)
+                            FlowRow(
+                                modifier = Modifier.padding(top = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                attachments.forEach { name ->
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(9.dp))
+                                            .background(LxTint)
+                                            .padding(horizontal = 11.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.InsertDriveFile,
+                                            contentDescription = null,
+                                            tint = LxTextMuted,
+                                            modifier = Modifier.size(15.dp),
+                                        )
+                                        Text(
+                                            text = name,
+                                            fontSize = 12.sp,
+                                            color = LxText,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.widthIn(max = 220.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
-                Spacer(Modifier.height(26.dp))
             }
         }
 
         if (infoItems.isNotEmpty()) {
-            item {
-                LxSectionLabel("申请信息")
-                Spacer(Modifier.height(16.dp))
-                LxMetaGrid(infoItems)
+            item(key = "info") {
+                LxSectionLabel(
+                    text = "申请信息",
+                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 8.dp),
+                )
+                LxKeyValueGroupCard(
+                    items = infoItems,
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                )
+            }
+        }
+
+        // 操作区统一沉底：状态已由顶部卡片承担，这里与「撤回申请」一样仅保留简洁操作按钮。
+        if (waitingCheckIn) {
+            item(key = "checkin") {
+                val canSubmit = state.xjxx != null && state.ruTaskNodeId.isNotBlank()
+                LxPrimaryButton(
+                    text = when {
+                        state.isWorking -> "提交中…"
+                        !state.xjxxLoaded -> "读取销假状态…"
+                        else -> "提交销假"
+                    },
+                    onClick = onSubmitCheckIn,
+                    enabled = !state.isWorking && canSubmit,
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp),
+                )
             }
         }
 
         if (state.canWithdraw) {
-            item {
+            item(key = "withdraw") {
                 LxGhostButton(
                     text = "撤回申请",
                     onClick = onWithdraw,
                     contentColor = LxDanger,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-            }
-        }
-
-        item { Spacer(Modifier.height(28.dp)) }
-    }
-}
-
-@Composable
-private fun TimeCell(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier,
-    alignEnd: Boolean = false,
-) {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start,
-    ) {
-        Text(text = label, fontSize = 10.5.sp, color = LxTextMuted)
-        Text(
-            text = value,
-            fontSize = 15.sp,
-            lineHeight = 21.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = LxText,
-            modifier = Modifier.padding(top = 5.dp),
-        )
-    }
-}
-
-/**
- * 销假块：服务端 getXjxx.do 只给展示信息（cjScStr 等），真正的动作是 agree.do 同意这个待办节点，
- * 所以这里做“读信息 + 提交销假”，不再假装它是可回写表单。
- */
-@Composable
-private fun CheckInPanel(
-    xjxx: JsonObject?,
-    loaded: Boolean,
-    isWorking: Boolean,
-    canSubmit: Boolean,
-    onSubmit: () -> Unit,
-) {
-    val overstay = xjxx?.let(::overstaySummary)
-    val over = xjxx?.let { it.string("isCj") == "是" }
-    LxCallout(
-        tone = if (over == true) LxTone.Danger else LxTone.Warning,
-        title = when {
-            !loaded -> "销假"
-            xjxx == null -> "销假"
-            over == true -> overstay?.headline ?: "已超假"
-            else -> "待销假"
-        },
-        subtitle = when {
-            !loaded -> "正在读取销假信息…"
-            xjxx == null -> "没有拿到销假信息，返回列表刷新后再进。"
-            over == true -> "超假部分需要辅导员审批，提交后留意审批结果。"
-            else -> "未超假，提交销假后会自动通过。"
-        },
-    ) {
-        if (xjxx != null) {
-            overstay?.let { summary ->
-                Spacer(Modifier.height(10.dp))
-                summary.rows.forEach { (label, value) ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(text = label, fontSize = 12.5.sp, color = LxTextMuted)
-                        Text(text = value, fontSize = 12.5.sp, color = LxText)
-                    }
-                }
-            }
-            when {
-                isWorking -> LxPrimaryButton(
-                    text = "提交中…",
-                    onClick = {},
-                    enabled = false,
-                    modifier = Modifier.padding(top = 14.dp),
-                )
-                canSubmit -> LxPrimaryButton(
-                    text = "提交销假",
-                    onClick = onSubmit,
-                    modifier = Modifier.padding(top = 14.dp),
-                )
-                else -> Text(
-                    text = "销假入口暂不可用，返回列表刷新后再进。",
-                    fontSize = 12.sp,
-                    color = LxTextMuted,
-                    modifier = Modifier.padding(top = 12.dp),
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp),
                 )
             }
         }

@@ -883,6 +883,47 @@ fun LxFlowStep(
 }
 
 /**
+ * 归卡键值列表：用于详情页信息区，收进 `LxGroupCard` 内，左弱右强并配细分隔线，
+ * 避免无卡片双列网格在奇数项落单和宽屏下显得松散。
+ */
+@Composable
+fun LxKeyValueGroupCard(
+    items: List<Pair<String, String>>,
+    modifier: Modifier = Modifier,
+) {
+    if (items.isEmpty()) return
+    LxGroupCard(modifier = modifier) {
+        items.forEachIndexed { index, (label, value) ->
+            if (index > 0) LxGroupDivider(startIndent = 18.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 13.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Text(
+                    text = label,
+                    fontSize = 13.sp,
+                    lineHeight = 20.sp,
+                    color = LxTextMuted,
+                )
+                Text(
+                    text = value.ifBlank { "—" },
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = LxText,
+                    textAlign = TextAlign.End,
+                    style = TextStyle(fontFeatureSettings = "tnum"),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+/**
  * 键值网格：短值两两并排，长值（编号、地址、学院全称）独占一行，避免两列互相挤压。
  * 值用常规字重——一页八个粗值等于没有重点，重点交给状态块和标题。
  */
