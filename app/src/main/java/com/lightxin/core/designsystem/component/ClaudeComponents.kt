@@ -54,6 +54,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -61,15 +62,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
@@ -110,6 +116,8 @@ import com.lightxin.core.designsystem.theme.LxSkeleton
 import com.lightxin.core.designsystem.theme.LxTintStrong
 import com.lightxin.core.designsystem.theme.LxStateWarning
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
 
 enum class LxTone { Neutral, Accent, Success, Warning, Danger }
 
@@ -519,30 +527,58 @@ fun LxFilterTabs(
     /** 选中块高度；圆角随高度等比放大（34dp 时为 10/8dp）。 */
     itemHeight: Dp = 34.dp,
 ) {
-    val position = indicatorFraction ?: selectedIndex.toFloat()
+    val animatedIndex by animateFloatAsState(
+        targetValue = selectedIndex.toFloat(),
+        animationSpec = LxMotion.pagerSnap(),
+        label = "lxFilterTabPos",
+    )
+    val position = indicatorFraction ?: animatedIndex
+    val tabBounds = remember(items.size) { mutableStateMapOf<Int, Pair<Float, Float>>() }
+    val pillColor = LxSurface
+    val itemCornerRadius = itemHeight * 8f / 34f
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(itemHeight * 10f / 34f))
             .background(LxTintStrong)
             .padding(3.dp)
+            .drawBehind {
+                if (items.isEmpty()) return@drawBehind
+                val clamped = position.coerceIn(0f, (items.size - 1).toFloat())
+                val lo = floor(clamped).toInt().coerceIn(0, items.lastIndex)
+                val hi = ceil(clamped).toInt().coerceIn(0, items.lastIndex)
+                val frac = clamped - lo
+                val loRect = tabBounds[lo]
+                val hiRect = tabBounds[hi]
+                if (loRect != null && hiRect != null) {
+                    val left = loRect.first + (hiRect.first - loRect.first) * frac
+                    val width = loRect.second + (hiRect.second - loRect.second) * frac
+                    val r = itemCornerRadius.toPx()
+                    drawRoundRect(
+                        color = pillColor,
+                        topLeft = Offset(left, 0f),
+                        size = Size(width, size.height),
+                        cornerRadius = CornerRadius(r, r),
+                    )
+                }
+            }
             .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         items.forEachIndexed { index, item ->
             val weight = tabSelectionWeight(index, position)
             val selected = weight >= 0.5f
-            val shape = RoundedCornerShape(itemHeight * 8f / 34f)
+            val shape = RoundedCornerShape(itemCornerRadius)
             val interaction = remember { MutableInteractionSource() }
             Row(
                 modifier = Modifier
                     .then(if (equalWidth) Modifier.weight(1f) else Modifier)
                     .height(itemHeight)
+                    .onPlaced { coords ->
+                        tabBounds[index] = coords.positionInParent().x to coords.size.width.toFloat()
+                    }
                     .clip(shape)
-                    // 颜色直接由拖动比例插值，不再叠一层时间动画：手势跟手，
-                    // 点选时由 pager 吸附带着走，避免“指示器瞬切 + 内容慢动”。
-                    .background(LxSurface.copy(alpha = weight))
-                    // 分段控件不再用默认 ripple：主题未提供 contentColor 时它是黑色，
-                    // 拖动经过 tab 行会闪出一团黑；选中块本身就是反馈，不加阴影/描边。
+                    // 选中块改由外层 Row 的 drawBehind 绘制实体滑块并跟手/弹簧平移，
+                    // 单项不再单独叠透明底，也不使用默认黑色 ripple。
                     .selectable(
                         selected = selected,
                         interactionSource = interaction,

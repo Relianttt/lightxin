@@ -1,6 +1,8 @@
 package com.lightxin.core.designsystem.component
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -34,6 +37,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lightxin.core.designsystem.theme.LxAccent
@@ -54,6 +58,8 @@ data class LxSidebarItem(
 
 private val SidebarExpandedWidth = 200.dp
 private val SidebarCollapsedWidth = 72.dp
+private val SidebarItemHeight = 44.dp
+private val SidebarItemSpacing = 4.dp
 
 /**
  * 宽屏常驻可折叠侧边栏：纯实色暖纸/暖墨底 + 右侧 0.5dp 细边，不使用毛玻璃或重阴影。
@@ -108,13 +114,48 @@ fun LxSidebar(
                 )
             }
 
-            items.forEachIndexed { index, item ->
-                SidebarNavButton(
-                    item = item,
-                    selected = index == selectedIndex,
-                    expanded = expanded,
-                    onClick = { onSelect(index) },
+            if (items.isNotEmpty()) {
+                val clampedIndex = selectedIndex.coerceIn(0, items.lastIndex)
+                val highlightOffsetY by animateDpAsState(
+                    targetValue = (SidebarItemHeight + SidebarItemSpacing) * clampedIndex,
+                    animationSpec = spring(dampingRatio = 1f, stiffness = LxMotion.MoveStiffness),
+                    label = "lxSidebarHighlightY",
                 )
+                val itemShape = RoundedCornerShape(LxRadiusControl)
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    // 选中底色阴影 + 左侧橙色竖条作为一体平滑纵向滑移
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .offset { IntOffset(0, highlightOffsetY.roundToPx()) }
+                            .height(SidebarItemHeight)
+                            .clip(itemShape)
+                            .background(LxTintStrong),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.CenterStart)
+                                .padding(start = 2.dp)
+                                .width(3.dp)
+                                .height(18.dp)
+                                .clip(RoundedCornerShape(99.dp))
+                                .background(LxAccent),
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(SidebarItemSpacing),
+                    ) {
+                        items.forEachIndexed { index, item ->
+                            SidebarNavButton(
+                                item = item,
+                                selected = index == clampedIndex,
+                                expanded = expanded,
+                                onClick = { onSelect(index) },
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -135,30 +176,25 @@ private fun SidebarNavButton(
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(LxRadiusControl)
-    val bgColor = if (selected) LxTintStrong else Color.Transparent
-    val iconColor = if (selected) LxAccent else LxTextMuted
-    val textColor = if (selected) LxText else LxTextMuted
+    val iconColor by animateColorAsState(
+        targetValue = if (selected) LxAccent else LxTextMuted,
+        animationSpec = LxMotion.ColorSpring,
+        label = "lxSidebarIconColor",
+    )
+    val textColor by animateColorAsState(
+        targetValue = if (selected) LxText else LxTextMuted,
+        animationSpec = LxMotion.ColorSpring,
+        label = "lxSidebarTextColor",
+    )
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(44.dp)
+            .height(SidebarItemHeight)
             .clip(shape)
-            .background(bgColor)
             .lxPressable(role = Role.Tab, shape = shape, onClick = onClick),
         contentAlignment = if (expanded) Alignment.CenterStart else Alignment.Center,
     ) {
-        if (selected) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .padding(start = 2.dp)
-                    .width(3.dp)
-                    .height(18.dp)
-                    .clip(RoundedCornerShape(99.dp))
-                    .background(LxAccent),
-            )
-        }
         if (expanded) {
             Row(
                 modifier = Modifier

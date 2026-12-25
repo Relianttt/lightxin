@@ -1,5 +1,6 @@
 package com.lightxin.core.designsystem.component
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -62,6 +63,12 @@ fun LxMenuRow(
         label = "lxMenuScale",
     )
 
+    val iconTint by animateColorAsState(
+        targetValue = if (selected) LxAccent else LxInkSoft,
+        animationSpec = LxMotion.ColorSpring,
+        label = "lxMenuIconTint",
+    )
+
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -81,7 +88,7 @@ fun LxMenuRow(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = if (selected) LxAccent else LxInkSoft,
+            tint = iconTint,
             modifier = Modifier.size(22.dp),
         )
         if (subtitle == null) {

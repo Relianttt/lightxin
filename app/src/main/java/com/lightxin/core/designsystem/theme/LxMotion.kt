@@ -68,6 +68,8 @@ object LxMotion {
     const val StaggerWindowMs = 600  // 首屏错峰窗口：StaggerMs * StaggerMaxItems + EnterMs 再留余量
     const val CountUpMs = 700
     const val QuickFadeMs = 160
+    const val PaneExitMs = 110
+    const val PaneEnterMs = 280
     const val CollapseMs = 180
     const val BannerMs = 200
     const val BannerDelayMs = 200
@@ -87,7 +89,10 @@ object LxMotion {
 
     // ── 位移 / 缩放 ──
     val EnterShiftDp = 10.dp
-    const val PageUnderShiftFraction = 0.25f  // 覆盖式转场：下层页视差位移
+    val PaneShiftDp = 14.dp
+    const val PageUnderShiftFraction = 0.25f     // 覆盖式转场：下层页视差位移
+    const val WidePageShiftFraction = 0.05f      // 宽屏独立页切换：进场轻微位移
+    const val WidePageExitShiftFraction = 0.025f // 宽屏独立页切换：退场轻微位移
     const val OverlayInitialScale = 0.96f
     const val OverlayExitScale = 0.98f
     const val PressedScaleButton = 0.97f
