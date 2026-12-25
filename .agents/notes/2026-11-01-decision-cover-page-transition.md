@@ -15,7 +15,7 @@ tags: [motion, navigation, compose, designsystem]
 - 新页首次组合/测量常有 30–110ms 长帧，正好落在可见窗口内。
 - 返回手势期间页面不动，松手才一下播完。
 
-本篇部分取代 [动效 v3](2026-10-25-decision-motion-v3.md) 中的页面转场与首页底部 tab 规则，其余 v3 规则不变。
+本篇部分取代 [动效 v3](2026-10-25-decision-motion-v3.md) 中的页面转场与首页底部 tab 规则，其余 v3 规则不变。平板宽屏双栏转场、右栏内容切换与竖屏侧栏旁 `clipToBounds` 约束见 [平板与宽屏响应式 UI 决策](2026-12-25-decision-tablet-adaptive-ui.md)。
 
 ## 决定
 

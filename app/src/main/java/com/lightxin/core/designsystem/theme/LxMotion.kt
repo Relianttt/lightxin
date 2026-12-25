@@ -182,8 +182,10 @@ fun Modifier.lxEnterShift(visible: Boolean = true): Modifier {
 fun Modifier.lxStaggerEnter(index: Int, play: Boolean): Modifier {
     val start = play && index < LxMotion.StaggerMaxItems
     val progress = remember { Animatable(if (start) 0f else 1f) }
-    LaunchedEffect(start) {
-        if (start && progress.value < 1f) {
+    // Key 固定为 Unit：一旦某项在错峰窗口内以 0f 入场，后续 play 切回 false（窗口到期）绝不能取消正在播的动画，
+    // 否则该项会永久停在 alpha = 0（空白）或中间半透明（浅色）。
+    LaunchedEffect(Unit) {
+        if (progress.value < 1f) {
             progress.animateTo(1f, tween(LxMotion.EnterMs, index * LxMotion.StaggerMs, LxMotion.EaseEnter))
         }
     }
