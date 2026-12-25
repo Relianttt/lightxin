@@ -7,7 +7,12 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Home
@@ -29,10 +34,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.navigation.NavHostController
 import com.lightxin.core.designsystem.component.LocalLxWindowWidthClass
 import com.lightxin.core.designsystem.component.LxDialog
@@ -179,8 +189,13 @@ fun HomeScreen(
 @Composable
 private fun UpdateDialog(viewModel: UpdatePromptViewModel) {
     val state by viewModel.state.collectAsState()
+    // 仅在首页真正处于 RESUMED（返回手势与转场落定）时弹出，避免从二级页手势返回预览期间闪现弹窗。
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val isResumed = lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
 
-    if (state.showDialog) {
+    if (state.showDialog && isResumed) {
+        val maxNotesHeight = (LocalConfiguration.current.screenHeightDp.dp * 0.36f)
+            .coerceIn(140.dp, 280.dp)
         LxDialog(
             title = "发现新版本",
             confirmText = "立即更新",
@@ -197,12 +212,21 @@ private fun UpdateDialog(viewModel: UpdatePromptViewModel) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = LxTerra,
                 )
-                if (state.releaseNotes.isNotBlank()) {
-                    Text(
-                        text = state.releaseNotes.take(200),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = LxInkMuted,
-                    )
+                val notes = state.releaseNotes.trim()
+                if (notes.isNotBlank()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = maxNotesHeight)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        Text(
+                            text = notes,
+                            style = MaterialTheme.typography.bodySmall,
+                            lineHeight = 20.sp,
+                            color = LxInkMuted,
+                        )
+                    }
                 }
             },
         )
