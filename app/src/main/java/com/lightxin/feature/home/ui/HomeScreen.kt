@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.padding
@@ -28,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -108,13 +110,15 @@ fun HomeScreen(
             }
         },
     ) { padding ->
-        // 宽屏侧栏下采用轻快淡切；手机底部 Tab 保持按顺序左右推移
+        // 宽屏侧栏下采用 60ms 错峰淡入 + 轻上浮；手机底部 Tab 保持按顺序左右推移
+        val tabShiftPx = with(LocalDensity.current) { LxMotion.EnterShiftDp.roundToPx() }
         AnimatedContent(
             targetState = activeTab,
             transitionSpec = {
                 if (useSidebar) {
-                    fadeIn(LxMotion.enter(LxMotion.QuickFadeMs)) togetherWith
-                        fadeOut(LxMotion.exit(LxMotion.StateExitMs))
+                    (fadeIn(LxMotion.enter(LxMotion.PaneEnterMs, delayMs = LxMotion.ContentDelayMs)) +
+                        slideInVertically(LxMotion.enter(LxMotion.PaneEnterMs, delayMs = LxMotion.ContentDelayMs)) { tabShiftPx })
+                        .togetherWith(fadeOut(LxMotion.exit(LxMotion.PaneExitMs)))
                 } else {
                     val direction = if (targetState > initialState) 1 else -1
                     slideInHorizontally(LxMotion.pageSlide()) { it * direction }

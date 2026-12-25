@@ -40,6 +40,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -276,16 +277,25 @@ fun LightXinNavHost(
                     )
                 }
 
-                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clipToBounds(),
+                ) {
                     SharedTransitionLayout {
                         NavHost(
                             navController = navController,
                             startDestination = startDestination,
-                            // 覆盖式转场：宽屏双栏切换走轻快淡切，手机/Medium 维持整屏滑入滑出与视差
+                            // 宽屏双栏独立页走方向性淡移（340ms 节奏统一，60ms 错峰零叠印）；
+                            // 手机与竖屏 Medium 维持整屏滑入滑出与视差，并由外层 clipToBounds 阻止溢出到侧栏
                             enterTransition = {
                                 when {
                                     suppressTransitions -> EnterTransition.None
-                                    supportsTwoPane -> fadeIn(LxMotion.enter(LxMotion.QuickFadeMs))
+                                    supportsTwoPane -> fadeIn(LxMotion.enter(LxMotion.PaneEnterMs, delayMs = LxMotion.ContentDelayMs)) +
+                                        slideInHorizontally(LxMotion.enter(LxMotion.PaneEnterMs, delayMs = LxMotion.ContentDelayMs)) {
+                                            (it * LxMotion.WidePageShiftFraction).toInt()
+                                        }
                                     else -> slideInHorizontally(LxMotion.pageSlide()) { it }
                                 }
                             },
@@ -294,21 +304,30 @@ fun LightXinNavHost(
                                     suppressTransitions -> ExitTransition.None
                                     // 掉登录是根切换：旧页原地不动，登录页淡入盖上
                                     targetState.destination.route == Routes.LOGIN -> ExitTransition.KeepUntilTransitionsFinished
-                                    supportsTwoPane -> fadeOut(LxMotion.exit(LxMotion.StateExitMs))
+                                    supportsTwoPane -> fadeOut(LxMotion.exit(LxMotion.PaneExitMs)) +
+                                        slideOutHorizontally(LxMotion.exit(LxMotion.PaneExitMs)) {
+                                            -(it * LxMotion.WidePageExitShiftFraction).toInt()
+                                        }
                                     else -> slideOutHorizontally(LxMotion.pageSlide()) { -(it * LxMotion.PageUnderShiftFraction).toInt() }
                                 }
                             },
                             popEnterTransition = {
                                 when {
                                     suppressTransitions -> EnterTransition.None
-                                    supportsTwoPane -> fadeIn(LxMotion.enter(LxMotion.QuickFadeMs))
+                                    supportsTwoPane -> fadeIn(LxMotion.enter(LxMotion.PaneEnterMs, delayMs = LxMotion.ContentDelayMs)) +
+                                        slideInHorizontally(LxMotion.enter(LxMotion.PaneEnterMs, delayMs = LxMotion.ContentDelayMs)) {
+                                            -(it * LxMotion.WidePageShiftFraction).toInt()
+                                        }
                                     else -> slideInHorizontally(popSlideSpec(navController)) { -(it * LxMotion.PageUnderShiftFraction).toInt() }
                                 }
                             },
                             popExitTransition = {
                                 when {
                                     suppressTransitions -> ExitTransition.None
-                                    supportsTwoPane -> fadeOut(LxMotion.exit(LxMotion.StateExitMs))
+                                    supportsTwoPane -> fadeOut(LxMotion.exit(LxMotion.PaneExitMs)) +
+                                        slideOutHorizontally(LxMotion.exit(LxMotion.PaneExitMs)) {
+                                            (it * LxMotion.WidePageExitShiftFraction).toInt()
+                                        }
                                     else -> slideOutHorizontally(popSlideSpec(navController)) { it }
                                 }
                             },

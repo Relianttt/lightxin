@@ -117,6 +117,8 @@ fun HomeDashboard(
     val uiState by viewModel.uiState.collectAsState()
     val widthClass = LocalLxWindowWidthClass.current
     val isWide = widthClass != LxWindowWidthClass.Compact
+    // 仅横屏 Expanded 双列 Bento；竖屏 Medium（600–839dp）保持单列限宽居中，贴合 2~4 张卡片的信息密度
+    val useTwoColumns = widthClass.supportsTwoPane
     // 首页内容被切走（换 Tab / 进二级页）即视为入场已播，回来时卡片直接就位
     DisposableEffect(Unit) { onDispose(onEntranceLeft) }
 
@@ -158,7 +160,7 @@ fun HomeDashboard(
                 modifier = Modifier
                     .then(
                         if (isWide) {
-                            Modifier.widthIn(max = if (widthClass.supportsTwoPane) 960.dp else 680.dp)
+                            Modifier.widthIn(max = if (useTwoColumns) 960.dp else 640.dp)
                         } else {
                             Modifier
                         },
@@ -212,7 +214,7 @@ fun HomeDashboard(
                         )
                     }
                     Spacer(modifier = Modifier.height(18.dp))
-                    if (isWide) {
+                    if (useTwoColumns) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -244,7 +246,7 @@ fun HomeDashboard(
 
                     Spacer(modifier = Modifier.height(18.dp))
 
-                    if (isWide) {
+                    if (useTwoColumns) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
