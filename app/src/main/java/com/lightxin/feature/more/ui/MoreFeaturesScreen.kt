@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -58,6 +59,7 @@ import com.lightxin.core.designsystem.component.LxMenuRow
 import com.lightxin.core.designsystem.component.LxNavBar
 import com.lightxin.core.designsystem.component.LxPageHeader
 import com.lightxin.core.designsystem.component.LxPaneEmptyState
+import com.lightxin.core.designsystem.component.LxSelectableGroupCard
 import com.lightxin.core.designsystem.component.LxSwitch
 import com.lightxin.core.designsystem.component.LxTwoPaneScaffold
 import com.lightxin.core.designsystem.component.LxWindowWidthClass
@@ -69,10 +71,12 @@ import com.lightxin.core.designsystem.theme.LxTextFaint
 import com.lightxin.core.designsystem.theme.LxTextMuted
 import com.lightxin.core.designsystem.theme.LxTextSecondary
 import com.lightxin.feature.credit.ui.CreditScreen
+import com.lightxin.feature.exam.ui.ElectiveCreditsScreen
 import com.lightxin.feature.exam.ui.ExamScheduleScreen
+import com.lightxin.feature.exam.ui.ExamScreen
 import com.lightxin.feature.labor.ui.LaborSummaryScreen
 
-private enum class MoreRightPane { LABOR, EXAM_SCHEDULE, CREDIT }
+private enum class MoreRightPane { LABOR, EXAM, EXAM_ELECTIVE, EXAM_SCHEDULE, CREDIT }
 
 @Composable
 fun MoreFeaturesScreen(
@@ -99,6 +103,15 @@ fun MoreFeaturesScreen(
     val supportsTwoPane = widthClass.supportsTwoPane
     val isMedium = widthClass == LxWindowWidthClass.Medium
     var selectedPane by rememberSaveable { mutableStateOf<MoreRightPane?>(null) }
+
+    BackHandler(enabled = supportsTwoPane && selectedPane == MoreRightPane.EXAM_ELECTIVE) {
+        selectedPane = MoreRightPane.EXAM
+    }
+
+    val activeMenuKey: MoreRightPane? = when (selectedPane) {
+        MoreRightPane.EXAM_ELECTIVE -> MoreRightPane.EXAM
+        else -> selectedPane
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -141,11 +154,14 @@ fun MoreFeaturesScreen(
                     }
 
                     item(key = "services") {
-                        LxGroupCard {
+                        LxSelectableGroupCard(
+                            selectedKey = if (supportsTwoPane) activeMenuKey else null,
+                        ) {
                             MoreMenuRow(
                                 icon = Icons.Outlined.WorkHistory,
                                 title = "劳动教育",
-                                selected = supportsTwoPane && selectedPane == MoreRightPane.LABOR,
+                                selected = supportsTwoPane && activeMenuKey == MoreRightPane.LABOR,
+                                modifier = Modifier.slidingSelectionItem(MoreRightPane.LABOR),
                                 onClick = {
                                     if (supportsTwoPane) selectedPane = MoreRightPane.LABOR
                                     else onNavigateLabor()
@@ -155,13 +171,19 @@ fun MoreFeaturesScreen(
                             MoreMenuRow(
                                 icon = Icons.Outlined.Grading,
                                 title = "考试成绩",
-                                onClick = onNavigateExam,
+                                selected = supportsTwoPane && activeMenuKey == MoreRightPane.EXAM,
+                                modifier = Modifier.slidingSelectionItem(MoreRightPane.EXAM),
+                                onClick = {
+                                    if (supportsTwoPane) selectedPane = MoreRightPane.EXAM
+                                    else onNavigateExam()
+                                },
                             )
                             LxGroupDivider(startIndent = 48.dp)
                             MoreMenuRow(
                                 icon = Icons.Outlined.Event,
                                 title = "考试安排",
-                                selected = supportsTwoPane && selectedPane == MoreRightPane.EXAM_SCHEDULE,
+                                selected = supportsTwoPane && activeMenuKey == MoreRightPane.EXAM_SCHEDULE,
+                                modifier = Modifier.slidingSelectionItem(MoreRightPane.EXAM_SCHEDULE),
                                 onClick = {
                                     if (supportsTwoPane) selectedPane = MoreRightPane.EXAM_SCHEDULE
                                     else onNavigateExamSchedule()
@@ -171,7 +193,8 @@ fun MoreFeaturesScreen(
                             MoreMenuRow(
                                 icon = Icons.Outlined.EmojiEvents,
                                 title = "素质学分",
-                                selected = supportsTwoPane && selectedPane == MoreRightPane.CREDIT,
+                                selected = supportsTwoPane && activeMenuKey == MoreRightPane.CREDIT,
+                                modifier = Modifier.slidingSelectionItem(MoreRightPane.CREDIT),
                                 onClick = {
                                     if (supportsTwoPane) selectedPane = MoreRightPane.CREDIT
                                     else onNavigateCredit()
@@ -253,6 +276,13 @@ fun MoreFeaturesScreen(
                         onBack = { selectedPane = null },
                         onRelogin = onRelogin,
                     )
+                    MoreRightPane.EXAM -> ExamScreen(
+                        onBack = { selectedPane = null },
+                        onOpenElectiveCredits = { selectedPane = MoreRightPane.EXAM_ELECTIVE },
+                    )
+                    MoreRightPane.EXAM_ELECTIVE -> ElectiveCreditsScreen(
+                        onBack = { selectedPane = MoreRightPane.EXAM },
+                    )
                     MoreRightPane.EXAM_SCHEDULE -> ExamScheduleScreen(
                         onBack = { selectedPane = null },
                     )
@@ -262,7 +292,7 @@ fun MoreFeaturesScreen(
                     null -> LxPaneEmptyState(
                         icon = Icons.Outlined.Apps,
                         title = "选择一项校园服务",
-                        subtitle = "劳动教育、考试安排与素质学分将在此直接展开",
+                        subtitle = "劳动教育、考试成绩、考试安排与素质学分将在此直接展开",
                     )
                 }
             },
@@ -327,6 +357,7 @@ private fun MoreMenuRow(
     icon: ImageVector,
     title: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     trailing: String? = null,
     trailingColor: Color = LxTextFaint,
     selected: Boolean = false,
@@ -338,6 +369,7 @@ private fun MoreMenuRow(
         hintColor = trailingColor,
         selected = selected,
         onClick = onClick,
+        modifier = modifier,
     )
 }
 

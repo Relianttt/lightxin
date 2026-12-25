@@ -64,8 +64,10 @@ fun ElectiveCreditsScreen(
         topBar = {
             LxNavBar(
                 onBack = onBack,
+                backLabel = if (inDetailPane) "考试成绩" else null,
                 title = "公选课学分",
                 collapsed = listState.lxHeaderCollapsed(),
+                showBackInDetailPane = true,
             )
         },
     ) { padding ->
@@ -384,52 +386,20 @@ private fun ElectiveSegmentedTabs(
     takenCount: Int,
     onSelect: (ElectiveTab) -> Unit,
 ) {
-    Row(
+    LxFilterTabs(
+        items = listOf(
+            LxTabItem("可选课程"),
+            LxTabItem("已修记录", takenCount),
+        ),
+        selectedIndex = if (activeTab == ElectiveTab.RECOMMEND) 0 else 1,
+        equalWidth = true,
+        onSelect = { index ->
+            onSelect(if (index == 0) ElectiveTab.RECOMMEND else ElectiveTab.TAKEN)
+        },
         modifier = Modifier
             .padding(start = 20.dp, end = 20.dp, top = 18.dp)
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(LxRadiusControl))
-            .background(LxTint)
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-        SegmentTabButton(
-            label = "可选课程",
-            selected = activeTab == ElectiveTab.RECOMMEND,
-            onClick = { onSelect(ElectiveTab.RECOMMEND) },
-            modifier = Modifier.weight(1f),
-        )
-        SegmentTabButton(
-            label = "已修记录 · $takenCount",
-            selected = activeTab == ElectiveTab.TAKEN,
-            onClick = { onSelect(ElectiveTab.TAKEN) },
-            modifier = Modifier.weight(1f),
-        )
-    }
-}
-
-@Composable
-private fun SegmentTabButton(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier = modifier
-            .height(34.dp)
-            .clip(RoundedCornerShape(7.dp))
-            .background(if (selected) LxSurface else androidx.compose.ui.graphics.Color.Transparent)
-            .lxPressable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            fontSize = 13.5.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            color = if (selected) LxText else LxTextMuted,
-        )
-    }
+            .fillMaxWidth(),
+    )
 }
 
 @Composable
