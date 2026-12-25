@@ -1,12 +1,8 @@
 package com.lightxin.feature.repair.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import com.lightxin.core.designsystem.theme.lxPressable
@@ -113,7 +109,6 @@ fun RepairListScreen(
     val isMedium = widthClass == LxWindowWidthClass.Medium
     val pagerState = rememberLxTabPagerState()
     val selectTab = rememberLxTabPagerSelection(pagerState)
-    var expandedTab by rememberSaveable { mutableIntStateOf(0) }
     var rightMode by rememberSaveable { mutableStateOf("empty") }
     var selectedBxdh by rememberSaveable { mutableStateOf<String?>(null) }
     var createSession by rememberSaveable { mutableIntStateOf(0) }
@@ -131,8 +126,8 @@ fun RepairListScreen(
     val hideCounts = uiState.error != null && uiState.items.isEmpty()
 
     // 过滤视图联动：切回「进行中」或刷新后，若当前单据不在 active 列表内则自动回落为空态
-    LaunchedEffect(supportsTwoPane, expandedTab, rightMode, selectedBxdh, active, uiState.isLoading) {
-        if (supportsTwoPane && expandedTab == 0 && rightMode == "detail") {
+    LaunchedEffect(supportsTwoPane, pagerState.settledPage, rightMode, selectedBxdh, active, uiState.isLoading) {
+        if (supportsTwoPane && pagerState.settledPage == 0 && rightMode == "detail") {
             val id = selectedBxdh
             if (id != null && !uiState.isLoading && active.none { it.bxdh == id }) {
                 rightMode = "empty"
@@ -285,16 +280,10 @@ fun RepairListScreen(
                             LxTabItem("进行中", active.size.takeUnless { hideCounts }),
                             LxTabItem("全部", uiState.items.size.takeUnless { hideCounts }),
                         ),
-                        selectedIndex = if (supportsTwoPane) expandedTab else pagerState.currentPage,
-                        indicatorFraction = if (supportsTwoPane) {
-                            expandedTab.toFloat()
-                        } else {
-                            pagerState.currentPage + pagerState.currentPageOffsetFraction
-                        },
+                        selectedIndex = pagerState.currentPage,
+                        indicatorFraction = pagerState.currentPage + pagerState.currentPageOffsetFraction,
                         equalWidth = supportsTwoPane,
-                        onSelect = { index ->
-                            if (supportsTwoPane) expandedTab = index else selectTab(index)
-                        },
+                        onSelect = selectTab,
                         modifier = Modifier.then(
                             if (supportsTwoPane) {
                                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
@@ -323,32 +312,18 @@ fun RepairListScreen(
                 )
             },
         ) { padding ->
-            if (supportsTwoPane) {
-                AnimatedContent(
-                    targetState = expandedTab,
-                    transitionSpec = {
-                        fadeIn(LxMotion.enter(LxMotion.QuickFadeMs)) togetherWith
-                            fadeOut(LxMotion.exit(LxMotion.StateExitMs))
-                    },
-                    modifier = Modifier.padding(padding).fillMaxSize(),
-                    label = "repairExpandedTab",
+            val pager: @Composable () -> Unit = {
+                LxTabPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxSize(),
                 ) { pageIndex ->
                     pageContent(pageIndex)
                 }
+            }
+            if (isMedium) {
+                LxContentContainer(modifier = Modifier.padding(padding)) { pager() }
             } else {
-                val pager: @Composable () -> Unit = {
-                    LxTabPager(
-                        state = pagerState,
-                        modifier = Modifier.fillMaxSize(),
-                    ) { pageIndex ->
-                        pageContent(pageIndex)
-                    }
-                }
-                if (isMedium) {
-                    LxContentContainer(modifier = Modifier.padding(padding)) { pager() }
-                } else {
-                    Box(modifier = Modifier.padding(padding).fillMaxSize()) { pager() }
-                }
+                Box(modifier = Modifier.padding(padding).fillMaxSize()) { pager() }
             }
         }
     }

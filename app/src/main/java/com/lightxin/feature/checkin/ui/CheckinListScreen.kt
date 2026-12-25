@@ -1,9 +1,5 @@
 package com.lightxin.feature.checkin.ui
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import com.lightxin.core.designsystem.theme.lxPressable
@@ -31,7 +27,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -97,7 +92,6 @@ fun CheckinListScreen(
     val isMedium = widthClass == LxWindowWidthClass.Medium
     val pagerState = rememberLxTabPagerState()
     val selectTab = rememberLxTabPagerSelection(pagerState)
-    var expandedTab by rememberSaveable { mutableIntStateOf(TAB_CHECKIN) }
     var selectedCheckinId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedHolidayId by rememberSaveable { mutableStateOf<String?>(null) }
     val checkinListState = rememberLazyListState()
@@ -120,10 +114,9 @@ fun CheckinListScreen(
         }
     }
 
-    val shouldLoadMore by remember(uiState, supportsTwoPane, expandedTab) {
+    val shouldLoadMore by remember(uiState) {
         derivedStateOf {
-            val isCheckinActive = if (supportsTwoPane) expandedTab == TAB_CHECKIN else pagerState.settledPage == TAB_CHECKIN
-            if (!isCheckinActive) return@derivedStateOf false
+            if (pagerState.settledPage != TAB_CHECKIN) return@derivedStateOf false
             val lastVisible = checkinListState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
             val totalItems = checkinListState.layoutInfo.totalItemsCount
             lastVisible >= totalItems - 3 && uiState.hasMore && !uiState.isLoadingMore && !uiState.isLoading
@@ -177,16 +170,10 @@ fun CheckinListScreen(
                     LxPageHeader(title = "学工在线", modifier = Modifier.padding(horizontal = 24.dp))
                     LxFilterTabs(
                         items = listOf(LxTabItem("查寝"), LxTabItem("离校登记")),
-                        selectedIndex = if (supportsTwoPane) expandedTab else pagerState.currentPage,
-                        indicatorFraction = if (supportsTwoPane) {
-                            expandedTab.toFloat()
-                        } else {
-                            pagerState.currentPage + pagerState.currentPageOffsetFraction
-                        },
+                        selectedIndex = pagerState.currentPage,
+                        indicatorFraction = pagerState.currentPage + pagerState.currentPageOffsetFraction,
                         equalWidth = supportsTwoPane,
-                        onSelect = { index ->
-                            if (supportsTwoPane) expandedTab = index else selectTab(index)
-                        },
+                        onSelect = selectTab,
                         modifier = Modifier
                             .then(
                                 if (supportsTwoPane) {
@@ -201,38 +188,25 @@ fun CheckinListScreen(
                 }
             },
         ) { padding ->
-            if (supportsTwoPane) {
-                AnimatedContent(
-                    targetState = expandedTab,
-                    transitionSpec = {
-                        fadeIn(LxMotion.enter(LxMotion.QuickFadeMs)) togetherWith
-                            fadeOut(LxMotion.exit(LxMotion.StateExitMs))
-                    },
-                    modifier = Modifier.padding(padding).fillMaxSize(),
-                    label = "checkinExpandedTab",
+            val pager: @Composable () -> Unit = {
+                LxTabPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxSize(),
                 ) { pageIndex ->
                     pageList(pageIndex)
                 }
+            }
+            if (isMedium) {
+                LxContentContainer(modifier = Modifier.padding(padding)) { pager() }
             } else {
-                val pager: @Composable () -> Unit = {
-                    LxTabPager(
-                        state = pagerState,
-                        modifier = Modifier.fillMaxSize(),
-                    ) { pageIndex ->
-                        pageList(pageIndex)
-                    }
-                }
-                if (isMedium) {
-                    LxContentContainer(modifier = Modifier.padding(padding)) { pager() }
-                } else {
-                    Box(modifier = Modifier.padding(padding).fillMaxSize()) { pager() }
-                }
+                Box(modifier = Modifier.padding(padding).fillMaxSize()) { pager() }
             }
         }
     }
 
     if (supportsTwoPane) {
-        val activePaneKey = if (expandedTab == TAB_CHECKIN) {
+        val activeTab = pagerState.currentPage
+        val activePaneKey = if (activeTab == TAB_CHECKIN) {
             "checkin:${selectedCheckinId.orEmpty()}"
         } else {
             "holiday:${selectedHolidayId.orEmpty()}"
@@ -262,7 +236,7 @@ fun CheckinListScreen(
                             },
                         )
                     }
-                    expandedTab == TAB_CHECKIN -> LxPaneEmptyState(
+                    activeTab == TAB_CHECKIN -> LxPaneEmptyState(
                         icon = Icons.Outlined.Groups,
                         title = "选择一项查寝任务",
                         subtitle = "与「离校登记」各自独立记忆选中态，切换绝不串台",

@@ -1,10 +1,6 @@
 package com.lightxin.feature.leave.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import com.lightxin.core.designsystem.theme.lxPressable
 import androidx.compose.foundation.layout.Box
@@ -98,7 +94,6 @@ fun LeaveListScreen(
     val isMedium = widthClass == LxWindowWidthClass.Medium
     val pagerState = rememberLxTabPagerState()
     val selectTab = rememberLxTabPagerSelection(pagerState)
-    var expandedTab by rememberSaveable { mutableIntStateOf(0) }
     var rightMode by rememberSaveable { mutableStateOf("empty") }
     var selectedExecutionId by rememberSaveable { mutableStateOf<String?>(null) }
     var createSession by rememberSaveable { mutableIntStateOf(0) }
@@ -106,8 +101,8 @@ fun LeaveListScreen(
     val allListState = rememberLazyListState()
 
     // 过滤视图联动：切回「进行中」或刷新后，若当前详情不在「进行中」列表内则自动回落为空态
-    LaunchedEffect(supportsTwoPane, expandedTab, rightMode, selectedExecutionId, lists.active.items) {
-        if (supportsTwoPane && expandedTab == 0 && rightMode == "detail") {
+    LaunchedEffect(supportsTwoPane, pagerState.settledPage, rightMode, selectedExecutionId, lists.active.items) {
+        if (supportsTwoPane && pagerState.settledPage == 0 && rightMode == "detail") {
             val id = selectedExecutionId
             if (id != null && !lists.active.isLoading && lists.active.items.none { it.executionId == id }) {
                 rightMode = "empty"
@@ -139,7 +134,7 @@ fun LeaveListScreen(
                     !uiState.isLoading && !uiState.isRefreshing && !uiState.isLoadingMore && uiState.error == null
             }
         }
-        val isCurrentPage = if (supportsTwoPane) expandedTab == pageIndex else pagerState.settledPage == pageIndex
+        val isCurrentPage = pagerState.settledPage == pageIndex
         LaunchedEffect(shouldLoadMore, isCurrentPage) {
             if (shouldLoadMore && isCurrentPage) viewModel.loadMore(status)
         }
@@ -280,16 +275,10 @@ fun LeaveListScreen(
                             LxTabItem("进行中", lists.active.total),
                             LxTabItem("全部", lists.all.total),
                         ),
-                        selectedIndex = if (supportsTwoPane) expandedTab else pagerState.currentPage,
-                        indicatorFraction = if (supportsTwoPane) {
-                            expandedTab.toFloat()
-                        } else {
-                            pagerState.currentPage + pagerState.currentPageOffsetFraction
-                        },
+                        selectedIndex = pagerState.currentPage,
+                        indicatorFraction = pagerState.currentPage + pagerState.currentPageOffsetFraction,
                         equalWidth = supportsTwoPane,
-                        onSelect = { index ->
-                            if (supportsTwoPane) expandedTab = index else selectTab(index)
-                        },
+                        onSelect = selectTab,
                         modifier = Modifier.then(
                             if (supportsTwoPane) {
                                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
@@ -318,32 +307,18 @@ fun LeaveListScreen(
                 )
             },
         ) { padding ->
-            if (supportsTwoPane) {
-                AnimatedContent(
-                    targetState = expandedTab,
-                    transitionSpec = {
-                        fadeIn(LxMotion.enter(LxMotion.QuickFadeMs)) togetherWith
-                            fadeOut(LxMotion.exit(LxMotion.StateExitMs))
-                    },
-                    modifier = Modifier.padding(padding).fillMaxSize(),
-                    label = "leaveExpandedTab",
+            val pager: @Composable () -> Unit = {
+                LxTabPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxSize(),
                 ) { pageIndex ->
                     pageContent(pageIndex)
                 }
+            }
+            if (isMedium) {
+                LxContentContainer(modifier = Modifier.padding(padding)) { pager() }
             } else {
-                val pager: @Composable () -> Unit = {
-                    LxTabPager(
-                        state = pagerState,
-                        modifier = Modifier.fillMaxSize(),
-                    ) { pageIndex ->
-                        pageContent(pageIndex)
-                    }
-                }
-                if (isMedium) {
-                    LxContentContainer(modifier = Modifier.padding(padding)) { pager() }
-                } else {
-                    Box(modifier = Modifier.padding(padding).fillMaxSize()) { pager() }
-                }
+                Box(modifier = Modifier.padding(padding).fillMaxSize()) { pager() }
             }
         }
     }
